@@ -12,3 +12,6 @@ build/
 mpv-deps/
 torrent-deps/
 obj/
+
+__pycache__/
+*.pyc
