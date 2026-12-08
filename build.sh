@@ -65,3 +65,5 @@ cp "$DEPS/libtorrent-2.0.11/COPYING" "$APP/Contents/Resources/Licences/libtorren
 cp "$DEPS/boost_1_88_0/LICENSE_1_0.txt" "$APP/Contents/Resources/Licences/Boost.txt"
 cp "$DEPS/openssl-openssl-3.5.4/LICENSE.txt" "$APP/Contents/Resources/Licences/OpenSSL.txt"
 codesign --force --sign - "$APP"
+python3 tools/check-bundle.py "$APP"
+codesign --verify --deep --strict "$APP"

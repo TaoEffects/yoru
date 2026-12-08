@@ -4,9 +4,9 @@ Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notammen
 
 ## Télécharger
 
-Ouvre **Yoru-1.3.0-macOS-universal.dmg**, puis glisse **Yoru Public** dans le dossier **Applications** de la fenêtre. Le même téléchargement contient les versions Intel et Apple Silicon pour macOS Ventura (13) et versions ultérieures. [Télécharger Yoru](https://github.com/TaoEffects/yoru/releases/latest)
+Ouvre **Yoru-1.3.1-macOS-universal.dmg**, puis glisse **Yoru Public** dans le dossier **Applications** de la fenêtre. Le même téléchargement contient les versions Intel et Apple Silicon pour macOS Ventura (13) et versions ultérieures. [Télécharger Yoru](https://github.com/TaoEffects/yoru/releases/latest)
 
-Le lecteur vidéo et le moteur BitTorrent sont inclus. Cette édition est signée localement et n’est pas notariée par Apple. Selon la version de macOS, l’ouverture peut demander une autorisation dans Réglages Système. [Aide macOS sur l’ouverture d’une app téléchargée](https://support.apple.com/fr-fr/guide/mac-help/mh40616/mac)
+Le lecteur vidéo et le moteur BitTorrent sont inclus. **IINA et VLC ne sont pas nécessaires**, ni pour l’installation ni pour la lecture. Cette édition est signée localement et n’est pas notariée par Apple. Selon la version de macOS, l’ouverture peut demander une autorisation dans Réglages Système. [Aide macOS sur l’ouverture d’une app téléchargée](https://support.apple.com/fr-fr/guide/mac-help/mh40616/mac)
 
 ## Version Nintendo Switch 2 (homebrew hors ligne)
 
@@ -68,7 +68,7 @@ L’interface propose le français, l’anglais, le japonais, l’espagnol et le
 
 ## Données et services
 
-Chaque installation publique utilise son propre historique et ses propres réglages. Elle démarre dans `~/Movies/Yoru Public`. Les données de progression restent dans `~/Library/Application Support/Yoru Public`. Les identifiants de services sont dans le Trousseau macOS.
+Chaque installation publique utilise son propre historique et ses propres réglages. Elle démarre dans `~/Movies/Yoru Public`. Les données de progression restent dans `~/Library/Application Support/Yoru Public`. Les identifiants de services sont dans le Trousseau macOS. La lecture locale ne nécessite ni clé de service ni mot de passe du Trousseau. Les accès automatiques aux clés restent silencieux ; si macOS refuse l’accès à une ancienne entrée, ouvre **Réglages → Sous-titres → Services en ligne → Autoriser l’accès au trousseau**. macOS peut alors demander une autorisation, notamment après une mise à jour de cette application signée localement. Un refus conserve les identifiants existants.
 
 En mode Complet, importe tes exports CSV **Vus** et **À voir** dans **Réglages → Bibliothèque → Nautiljon**. Les titres vus sont écartés des suggestions. **Voir plus** ouvre une galerie avec recherche. Les affiches se chargent au fil du défilement. Un clic ouvre la fiche et ses options de téléchargement.
 
@@ -76,7 +76,7 @@ Yoru utilise AniList pour les fiches et les recommandations, AniZip pour les tit
 
 ## Compiler
 
-Sur un Mac avec Xcode 26 ou plus récent sélectionné en ligne de commande, installe *cmake*, *ninja* et *pkg-config*. Depuis la racine du dépôt, exécute les trois scripts dans cet ordre.
+Sur un Mac avec Xcode 26 ou plus récent sélectionné en ligne de commande, installe *cmake*, *ninja*, *pkg-config* et Python 3. Depuis la racine du dépôt, exécute les trois scripts dans cet ordre.
 
 ```sh
 ./prepare-mpv.sh
@@ -84,7 +84,21 @@ Sur un Mac avec Xcode 26 ou plus récent sélectionné en ligne de commande, ins
 ./build.sh
 ```
 
-L’app est créée dans `build/Yoru Public.app`. Le montage des moteurs et les textes de licence sont décrits dans [THIRD-PARTY.md](THIRD-PARTY.md).
+L’app est créée dans `build/Yoru Public.app`. La compilation vérifie automatiquement les bibliothèques embarquées et leurs dépendances sur Intel et Apple Silicon : un lien externe vers IINA ou Homebrew, ou une bibliothèque manquante, bloque la livraison. Pour vérifier une app déjà compilée :
+
+```sh
+python3 tools/check-bundle.py "build/Yoru Public.app"
+```
+
+Tests des accès au Trousseau (backend simulé, sans lire les clés personnelles) et de la vérification du bundle :
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -p 'test_*.py'
+xcrun swiftc -swift-version 5 Sources/Vault.swift tests/VaultTests.swift -o /tmp/yoru-vault-tests
+/tmp/yoru-vault-tests
+```
+
+Le montage des moteurs et les textes de licence sont décrits dans [THIRD-PARTY.md](THIRD-PARTY.md).
 
 Pour créer le DMG, utilise [dmgbuild](https://dmgbuild.readthedocs.io/en/stable/) avec la configuration fournie.
 

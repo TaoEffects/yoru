@@ -49,6 +49,8 @@
   "Aucune vidéo trouvée dans ce torrent.": "この torrent にはビデオが見つかりませんでした。",
   "Audio": "オーディオ",
   "Audio et repères": "音声と合図",
+  "Autorise l’accès au trousseau pour utiliser les identifiants enregistrés.": "保存した認証情報を使うには、キーチェーンへのアクセスを許可してください。",
+  "Autoriser l’accès au trousseau": "キーチェーンへのアクセスを許可",
   "Autres pistes": "他のトラック",
   "Autres vidéos": "その他のビデオ",
   "Avance d’au moins dix secondes et recale une autre réplique.": "少なくとも 10 秒進めて、別の行を遅らせます。",

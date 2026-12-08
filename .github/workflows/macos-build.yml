@@ -1,0 +1,60 @@
+name: macOS standalone build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'Info.plist'
+      - '*.sh'
+      - 'tools/**'
+      - 'tests/**'
+      - 'packaging/**'
+      - '.github/workflows/macos-build.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regression checks
+        run: |
+          python3 -m unittest discover -s tests -p 'test_*.py'
+          xcrun swiftc -swift-version 5 Sources/Vault.swift tests/VaultTests.swift -o "$RUNNER_TEMP/yoru-vault-tests"
+          "$RUNNER_TEMP/yoru-vault-tests"
+      - name: Build dependencies
+        run: |
+          brew install cmake ninja pkg-config
+          ./prepare-mpv.sh
+          ./prepare-torrent.sh
+      - name: Build universal application and verify embedded libraries
+        run: ./build.sh
+      - name: Create drag-to-install DMG
+        shell: bash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/yoru-packaging"
+          "$RUNNER_TEMP/yoru-packaging/bin/pip" install dmgbuild
+          swift packaging/render-dmg-background.swift Resources/Fonts build/installer-background.png
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
+          mkdir -p release
+          "$RUNNER_TEMP/yoru-packaging/bin/dmgbuild" -s packaging/dmg-settings.py \
+            -D "app=$PWD/build/Yoru Public.app" -D "background=$PWD/build/installer-background.png" \
+            Yoru "release/Yoru-$version-macOS-universal.dmg"
+          (cd release && shasum -a 256 "Yoru-$version-macOS-universal.dmg" > "Yoru-$version-SHA256.txt")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yoru-macOS-universal
+          path: release/*
+          retention-days: 3

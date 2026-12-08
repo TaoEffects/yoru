@@ -8,28 +8,6 @@ struct Notice: LocalizedError {
     var errorDescription: String? { message }
 }
 
-enum Vault {
-    static func get(_ key: String) -> String {
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching([
-            kSecClass: kSecClassGenericPassword, kSecAttrService: "io.github.taoeffects.yoru",
-            kSecAttrAccount: key, kSecReturnData: true
-        ] as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else { return "" }
-        return String(decoding: data, as: UTF8.self)
-    }
-
-    static func set(_ key: String, _ value: String) {
-        let query = [kSecClass: kSecClassGenericPassword, kSecAttrService: "io.github.taoeffects.yoru", kSecAttrAccount: key] as CFDictionary
-        SecItemDelete(query)
-        guard !value.isEmpty else { return }
-        SecItemAdd([
-            kSecClass: kSecClassGenericPassword, kSecAttrService: "io.github.taoeffects.yoru",
-            kSecAttrAccount: key, kSecValueData: Data(value.utf8)
-        ] as CFDictionary, nil)
-    }
-}
-
 enum HTTP {
     struct Status: LocalizedError {
         let host: String
