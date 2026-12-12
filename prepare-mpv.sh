@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "${0:A:h}"
 root="${MPV_DEPS:-$PWD/mpv-deps}"
-version=v0.41.4
+version=v0.42.3
 repository=178meorg/libmpv-macos-build
 mkdir -p "$root"
 
@@ -10,9 +10,9 @@ for arch in arm64 x86_64; do
   bundle="libmpv-$version-macos-$arch"
   archive="$root/$bundle.tar.gz"
   if [[ "$arch" == arm64 ]]; then
-    checksum=584210a193e8925a7a2fcb6bb89bbcaa450937caf9601c1304a8d34698da3765
+    checksum=714241dbd09f6fc867abcdd3f756c8e89d9164b6296c525c6f15ba87b5ab65eb
   else
-    checksum=1e924be7be2870d62cabed33a75f4416647002c0b0e75eb9dce0f301c8a5d83b
+    checksum=72d70bc0bfd63d51f228ab13e08bc3d6383df35df37e81168d9df4474fae2376
   fi
   if [[ ! -f "$archive" ]]; then
     curl --fail --location --retry 3 "https://github.com/$repository/releases/download/$version/$bundle.tar.gz" -o "$archive.part"

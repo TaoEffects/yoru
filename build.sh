@@ -4,7 +4,7 @@ cd "${0:A:h}"
 APP="${1:-$PWD/build/Yoru Public.app}"
 APP="${APP:a}"
 MPV="${MPV_DEPS:-$PWD/mpv-deps}"
-MPV_VERSION=v0.41.4
+MPV_VERSION=v0.42.3
 FRAMEWORKS="$APP/Contents/Frameworks"
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 DEPS="${TORRENT_DEPS:-$PWD/torrent-deps}"

@@ -2,9 +2,9 @@
 
 ## Moteur vidéo
 
-Yoru charge libmpv et ses dépendances sous forme de bibliothèques dynamiques distinctes dans `Contents/Frameworks`. La préparation utilise les [archives du profil enhanced-lgpl v0.41.4](https://github.com/178meorg/libmpv-macos-build/releases/tag/v0.41.4). Les sommes de contrôle des deux archives sont dans `prepare-mpv.sh`.
+Yoru charge libmpv et ses dépendances sous forme de bibliothèques dynamiques distinctes dans `Contents/Frameworks`. La préparation utilise les [archives du profil enhanced-lgpl v0.42.3](https://github.com/178meorg/libmpv-macos-build/releases/tag/v0.42.3). Les sommes de contrôle des deux archives sont dans `prepare-mpv.sh`.
 
-Les [scripts et le manifeste de compilation](https://github.com/178meorg/libmpv-macos-build/tree/999253c50c059b58db61b4ec71fd9d87c0fb6070/third_party) permettent de reconstruire les bibliothèques. Pour reproduire le moteur, fixe `MPV_SOURCE_REF=d97d68da9576ac82c567ba6e8e9a71bbf9e05549` à la préparation. Les archives source exactes de [mpv](https://github.com/178meorg/mpv/archive/d97d68da9576ac82c567ba6e8e9a71bbf9e05549.tar.gz) et de [FFmpeg](https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz) sont disponibles en téléchargement. Les notices sont incluses dans `Contents/Resources/Licences/libmpv`. Les en-têtes de l’API mpv fournis dans `Sources/MPV` portent leurs propres notices ISC.
+Les [scripts et le manifeste de compilation](https://github.com/178meorg/libmpv-macos-build/tree/648c00e4a5b5fb47548bd14007bfc43005d242df/third_party) permettent de reconstruire les bibliothèques. Pour reproduire le moteur, fixe `MPV_SOURCE_REF=5004f7948b8c74792f823e24bd992d32b2fdf996` à la préparation. Les archives source exactes de [mpv](https://github.com/178meorg/mpv/archive/5004f7948b8c74792f823e24bd992d32b2fdf996.tar.gz) et de [FFmpeg](https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz) sont disponibles en téléchargement. Les notices sont incluses dans `Contents/Resources/Licences/libmpv`. Les en-têtes de l’API mpv fournis dans `Sources/MPV` portent leurs propres notices ISC.
 
 Pour utiliser un moteur modifié compatible avec l’API, prépare des bibliothèques avec la même disposition et passe le dossier de préparation dans `MPV_DEPS` avant d’exécuter `build.sh`. Le script signe localement le résultat. Les licences libres des composants tiers s’appliquent à ces composants.
 
