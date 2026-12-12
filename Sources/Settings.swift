@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
+import Security
 
 struct SettingsView: View {
     @ObservedObject var model: Model
@@ -39,6 +40,8 @@ struct SettingsView: View {
     @State private var savedCredentials: Credentials?
     @State private var credentials = Credentials()
     @State private var credentialStatus: String?
+    @State private var credentialsLoading = false
+    @State private var credentialsUnavailable = false
 
     private var labels: InterfaceLabels { InterfaceLabels(lowercase: lowercaseInterface) }
     private var usage: YoruUsageMode { YoruUsageMode(rawValue: usagePreference) ?? .complete }
@@ -63,7 +66,7 @@ struct SettingsView: View {
         }
     }
 
-    private struct Credentials: Equatable {
+    private struct Credentials: Equatable, Sendable {
         var jimaku = ""
         var openKey = ""
         var openUser = ""
@@ -73,9 +76,23 @@ struct SettingsView: View {
             [("jimaku", jimaku), ("open-key", openKey), ("open-user", openUser), ("open-password", openPassword)]
         }
 
-        static func load() -> Self {
-            Self(jimaku: Vault.get("jimaku"), openKey: Vault.get("open-key"),
-                 openUser: Vault.get("open-user"), openPassword: Vault.get("open-password"))
+        static func load(allowInteraction: Bool = false) -> (Self, Bool) {
+            var result = Self()
+            var unavailable = false
+            for key in ["jimaku", "open-key", "open-user", "open-password"] {
+                let entry = Vault.read(key, allowInteraction: allowInteraction)
+                unavailable = unavailable || entry.unavailable
+                switch key {
+                case "jimaku": result.jimaku = entry.value
+                case "open-key": result.openKey = entry.value
+                case "open-user": result.openUser = entry.value
+                default: result.openPassword = entry.value
+                }
+                // A cancelled or denied explicit authorization must not launch
+                // three more dialogs for the remaining legacy entries.
+                if allowInteraction && entry.unavailable { break }
+            }
+            return (result, unavailable)
         }
     }
 
@@ -282,14 +299,24 @@ struct SettingsView: View {
             SettingsGroup(title: labels("Services en ligne")) {
                 settingsDisclosure("Jimaku et OpenSubtitles", expanded: $showServices) {
                     VStack(alignment: .leading, spacing: 10) {
+                        if credentialsUnavailable {
+                            Text(labels("Autorise l’accès au trousseau pour utiliser les identifiants enregistrés."))
+                                .font(YoruTypography.text(15)).foregroundStyle(theme.mutedText)
+                            Button(labels("Autoriser l’accès au trousseau")) { loadCredentials(allowInteraction: true) }
+                                .buttonStyle(ControlStyle(accent: true))
+                                .disabled(credentialsLoading)
+                        }
+                        Group {
                         settingField("Clé Jimaku", value: $credentials.jimaku, secure: true)
                         settingField("Clé OpenSubtitles", value: $credentials.openKey, secure: true)
                         settingField("Identifiant OpenSubtitles", value: $credentials.openUser)
                         settingField("Mot de passe OpenSubtitles", value: $credentials.openPassword, secure: true)
+                        }
+                        .disabled(credentialsLoading || credentialsUnavailable)
                         HStack {
                             Button(labels("Enregistrer les identifiants")) { saveCredentials() }
                                 .buttonStyle(ControlStyle(accent: true))
-                                .disabled(savedCredentials == nil || savedCredentials == credentials)
+                                .disabled(credentialsLoading || credentialsUnavailable || savedCredentials == nil || savedCredentials == credentials)
                             if let credentialStatus {
                                 Text(labels(credentialStatus)).font(YoruTypography.text(15))
                                     .foregroundStyle(theme.mutedText)
@@ -299,9 +326,7 @@ struct SettingsView: View {
                 }
                 .onChange(of: showServices) { expanded in
                     if expanded, savedCredentials == nil {
-                        let saved = Credentials.load()
-                        credentials = saved
-                        savedCredentials = saved
+                        loadCredentials()
                     }
                 }
                 .onChange(of: credentials) { _ in credentialStatus = nil }
@@ -490,14 +515,36 @@ struct SettingsView: View {
         .accessibilityLabel(labels(title))
     }
 
+    private func loadCredentials(allowInteraction: Bool = false) {
+        guard !credentialsLoading else { return }
+        credentialsLoading = true
+        Task {
+            let (saved, unavailable) = await Task.detached(priority: .userInitiated) {
+                Credentials.load(allowInteraction: allowInteraction)
+            }.value
+            credentials = saved
+            credentialsUnavailable = unavailable
+            savedCredentials = unavailable ? nil : saved
+            credentialsLoading = false
+        }
+    }
+
     private func saveCredentials() {
         guard let saved = savedCredentials else { return }
         let draft = credentials
-        for ((key, value), (_, previous)) in zip(draft.entries, saved.entries) where value != previous {
-            Vault.set(key, value)
+        credentialsLoading = true
+        Task {
+            let succeeded = await Task.detached(priority: .userInitiated) {
+                for ((key, value), (_, previous)) in zip(draft.entries, saved.entries) where value != previous {
+                    if Vault.set(key, value, allowInteraction: true) != errSecSuccess { return false }
+                }
+                return true
+            }.value
+            // Preserve the draft on failure; never report success after a denied write.
+            if succeeded { savedCredentials = draft }
+            credentialStatus = succeeded ? "Identifiants enregistrés." : "Impossible d’enregistrer tous les identifiants."
+            credentialsLoading = false
         }
-        savedCredentials = Credentials.load()
-        credentialStatus = savedCredentials == draft ? "Identifiants enregistrés." : "Impossible d’enregistrer tous les identifiants."
     }
 
     private func importNautiljon(watchlist: Bool) {

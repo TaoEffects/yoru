@@ -4,7 +4,7 @@ cd "${0:A:h}"
 APP="${1:-$PWD/build/Yoru Public.app}"
 APP="${APP:a}"
 MPV="${MPV_DEPS:-$PWD/mpv-deps}"
-MPV_VERSION=v0.41.4
+MPV_VERSION=v0.42.3
 FRAMEWORKS="$APP/Contents/Frameworks"
 SDK="$(xcrun --sdk macosx --show-sdk-path)"
 DEPS="${TORRENT_DEPS:-$PWD/torrent-deps}"
@@ -65,3 +65,5 @@ cp "$DEPS/libtorrent-2.0.11/COPYING" "$APP/Contents/Resources/Licences/libtorren
 cp "$DEPS/boost_1_88_0/LICENSE_1_0.txt" "$APP/Contents/Resources/Licences/Boost.txt"
 cp "$DEPS/openssl-openssl-3.5.4/LICENSE.txt" "$APP/Contents/Resources/Licences/OpenSSL.txt"
 codesign --force --sign - "$APP"
+python3 tools/check-bundle.py "$APP"
+codesign --verify --deep --strict "$APP"

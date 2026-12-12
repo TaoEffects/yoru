@@ -49,6 +49,8 @@
   "Aucune vidéo trouvée dans ce torrent.": "이 토렌트에는 동영상이 없습니다.",
   "Audio": "오디오",
   "Audio et repères": "오디오 및 신호",
+  "Autorise l’accès au trousseau pour utiliser les identifiants enregistrés.": "저장된 인증 정보를 사용하려면 키체인 접근을 허용하세요.",
+  "Autoriser l’accès au trousseau": "키체인 접근 허용",
   "Autres pistes": "기타 트랙",
   "Autres vidéos": "기타 영상",
   "Avance d’au moins dix secondes et recale une autre réplique.": "최소한 10초 앞으로 이동하고 다른 회선을 지연시키세요.",
