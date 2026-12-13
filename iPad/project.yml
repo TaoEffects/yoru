@@ -1,0 +1,31 @@
+name: YoruPad
+options:
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  Yoru:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.taoeffects.yoru.air2
+        TARGETED_DEVICE_FAMILY: "2"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_FILE: Info.plist
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge.h
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        LIBRARY_SEARCH_PATHS: ["$(inherited)", "$(PROJECT_DIR)/Vendor"]
+        HEADER_SEARCH_PATHS: ["$(inherited)", "$(PROJECT_DIR)/Vendor/MobileVLCKit.framework/Headers"]
+        OTHER_LDFLAGS: ["$(inherited)", "-lc++"]
+        LD_RUNPATH_SEARCH_PATHS: ["$(inherited)", "@executable_path/Frameworks"]
+    dependencies:
+      - framework: Vendor/MobileVLCKit.framework
+        embed: true
+      - framework: Vendor/libYoru.a
+        embed: false
+      - sdk: SystemConfiguration.framework
+      - sdk: Security.framework

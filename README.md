@@ -2,6 +2,10 @@
 
 Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notamment les fichiers MKV, MP4 et WebM, reprend au dernier passage regardé et regroupe les épisodes par saison.
 
+## Version iPad en bêta
+
+[Yoru pour iPad 1.5](iPad/README.md) cible iPadOS 15 et les versions ultérieures. Les sources, la compilation et les instructions d’installation se trouvent dans le dossier iPad.
+
 ## Télécharger
 
 Ouvre **Yoru-1.3.1-macOS-universal.dmg**, puis glisse **Yoru Public** dans le dossier **Applications** de la fenêtre. Le même téléchargement contient les versions Intel et Apple Silicon pour macOS Ventura (13) et versions ultérieures. [Télécharger Yoru](https://github.com/TaoEffects/yoru/releases/latest)

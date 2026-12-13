@@ -1,0 +1,68 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+project=$PWD
+out=${YORU_OUT:-"$PWD/Build"}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
+build=$(plutil -extract CFBundleVersion raw Info.plist)
+base="Yoru-iPad-$version-$build"
+deb="$out/$base-arm64.deb"
+device(){
+  local candidate
+  udid=""
+  while read -r candidate; do
+    if [[ -n "${YORU_DEVICE:-}" && "$candidate" != "$YORU_DEVICE" ]];then continue;fi
+    if [[ -n "$candidate" && "$(ideviceinfo -u "$candidate" -k ProductType)" == iPad* ]];then
+      if [[ -n "$udid" ]];then echo "Plusieurs iPad détectés. Sélectionner la cible avec YORU_DEVICE." >&2; exit 1;fi
+      udid=$candidate
+    fi
+  done < <(idevice_id -l)
+  if [[ -z "$udid" ]];then echo "Brancher l’iPad cible par USB." >&2; exit 1;fi
+}
+tool(){
+  clang "Dev/$1.c" $(pkg-config --libs --cflags libimobiledevice-1.0) -o "$out/$1"
+}
+package(){
+  local temp
+  temp=$(mktemp -d "$out/build.XXXXXX")
+  xcodebuild -project YoruPad.xcodeproj -scheme Yoru -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$out/Derived" CODE_SIGNING_ALLOWED=NO build >"$out/build.log" 2>&1 || { tail -30 "$out/build.log";return 1; }
+  (
+    cd "$temp"
+    mkdir Payload
+    app=Payload/Yoru.app
+    ditto "$out/Derived/Build/Products/Release-iphoneos/Yoru.app" "$app"
+    codesign --force --sign - --timestamp=none "$app/Frameworks/MobileVLCKit.framework"
+    codesign --force --sign - --timestamp=none "$app"
+    codesign --verify --strict --deep --verbose "$app"
+    python3 "$project/Dev/deb.py" release.deb
+    mkdir check
+    ar p release.deb data.tar.gz |tar xzf - -C check
+    diff -qr "$app" check/var/jb/Applications/Yoru.app
+    ar p release.deb control.tar.gz |tar xOz -f - ./control |grep -Fx "Version: $version-$build"
+    zip -qXr release.ipa Payload
+    unzip -tq release.ipa
+    mv release.ipa "$out/$base.ipa"
+    mv release.deb "$deb"
+  )
+  echo "$deb"
+}
+transfer(){
+  device
+  tool docs
+  if ! "$out/docs" "$udid" "$deb" "$version-$build";then
+    echo "Copie USB indisponible. Transférer le paquet sélectionné par AirDrop et confirmer dans Sileo."
+    open -R "$deb"
+    return 2
+  fi
+}
+case "${1:-status}" in
+  status) device;tool inspect; "$out/inspect" "$udid";tool docs;"$out/docs" "$udid";;
+  logs) device; exec idevicesyslog -x -u "$udid" --no-colors -m YoruDev;;
+  test) bash Tests/prepare.sh; bash Tests/test.sh "$out";;
+  build) package;;
+  deploy) package;transfer;;
+  push) test -f "$deb";transfer;;
+  *) echo "Usage: ./yoru status | test | build | push | deploy | logs";exit 1;;
+esac
