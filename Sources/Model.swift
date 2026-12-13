@@ -507,6 +507,8 @@ import UniformTypeIdentifiers
 
     func play(_ episode: Episode, restart: Bool = false) {
         saveProgress()
+        previewTrack = nil
+        japanesePreparation?.cancel()
         subtitleTask?.cancel()
         skipTask?.cancel()
         subtitleStatus = ""
@@ -669,6 +671,41 @@ import UniformTypeIdentifiers
         if selfTest { return }
         pickSubtitles(state.shows[current.showID]?.subtitle.nonEmpty ?? UserDefaults.standard.string(forKey: "preferredSubtitle") ?? "fr")
         findSkips(current)
+        prepareJapaneseIfNeeded(current)
+    }
+
+    private func localSubtitle(_ language: String, for episode: Episode) -> URL? {
+        let version = SubtitleService.version(episode)
+        if let path = state.synchronizedSubtitles?[version + "|" + language], FileManager.default.fileExists(atPath: path) {
+            return URL(fileURLWithPath: path)
+        }
+        let directory = SubtitleService.cacheDirectory(episode)
+        return (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))?
+            .first { $0.lastPathComponent.hasPrefix(language + "-") && SubtitleService.types.contains($0.pathExtension.lowercased()) }
+    }
+
+    private func prepareJapaneseIfNeeded(_ episode: Episode) {
+        guard requestedSubtitle == "fr", activeLanguage == "fr", languageTrack("ja") == nil else { return }
+        if let url = localSubtitle("ja", for: episode) {
+            player.prepareSubtitle(url, language: "ja")
+            return
+        }
+        guard episode.number != nil, UserDefaults.standard.bool(forKey: "prepareJapanese"),
+              !Vault.get("jimaku").isEmpty else { return }
+        japanesePreparation?.cancel()
+        japanesePreparation = Task {
+            do {
+                guard let entry = try await animeFor(episode), !Task.isCancelled,
+                      current == episode, languageTrack("ja") == nil,
+                      let file = try await SubtitleService.prepareJapanese(episode, anime: entry),
+                      !Task.isCancelled, current == episode, player.loaded,
+                      UserDefaults.standard.bool(forKey: "prepareJapanese"),
+                      languageTrack("ja") == nil else { return }
+                player.prepareSubtitle(file, language: "ja")
+            } catch {
+                // Optional prefetch must never interrupt playback or open an error dialog.
+            }
+        }
     }
 
     func metadata(for show: Series) {
@@ -756,24 +793,54 @@ import UniformTypeIdentifiers
         return tracks.first { $0.title.match(#"(?i)signs|songs|panneaux|forced|commentary|karaoke"#) == nil } ?? tracks.first
     }
 
+    private var previewTrack: (episode: String, original: Int, temporary: Int, delay: Double)?
+    var previewingSubtitles: Bool { previewTrack != nil }
+    private var japanesePreparation: Task<Void, Never>?
+
+    private var activeLanguage: String? {
+        player.tracks.first { $0.kind == "sub" && $0.id == player.activeSubtitle }?.shortLanguage
+    }
+
+    func beginSubtitlePreview() {
+        guard previewTrack == nil, let current, let original = player.activeSubtitle,
+              let language = SubtitleSwitch.preview(activeLanguage),
+              let other = languageTrack(language) else { return }
+        previewTrack = (current.id, original, other.id, player.delay)
+        player.subtitles(other.id)
+        let key = SubtitleService.version(current) + "|piste-\(other.id)"
+        player.setDelay(state.subtitleDelays[key] ?? 0)
+    }
+
+    func endSubtitlePreview() {
+        guard let saved = previewTrack else { return }
+        previewTrack = nil
+        guard current?.id == saved.episode, player.activeSubtitle == saved.temporary else { return }
+        player.subtitles(saved.original)
+        player.setDelay(saved.delay)
+    }
+
     func cycleSubtitles() {
-        let modes = UserDefaults.standard.bool(forKey: "englishInSubtitleCycle") ? ["ja", "fr", "en", "off"] : ["ja", "fr", "off"]
-        if let index = modes.firstIndex(of: requestedSubtitle) {
-            pickSubtitles(modes[(index + 1) % modes.count], remember: true)
-        } else { pickSubtitles("ja", remember: true) }
+        endSubtitlePreview()
+        let english = UserDefaults.standard.bool(forKey: "englishInSubtitleCycle")
+        pickSubtitles(SubtitleSwitch.next(activeLanguage, english: english), remember: true)
     }
 
     func pickSubtitles(_ language: String, remember: Bool = false) {
         guard let current else { return }
+        endSubtitlePreview()
+        if language == "ja" { japanesePreparation?.cancel() }
         requestedSubtitle = language
         if remember { updateShow(current.showID) { $0.subtitle = language } }
         subtitleTask?.cancel()
         workingSubtitles = false
         subtitleOptions = []
         subtitleStatus = ""
-        subtitleFile = nil
-        syncAnchor = nil
-        player.setDelay(0)
+        let keepFrench = language == "ja" && activeLanguage == "fr"
+        if !keepFrench {
+            subtitleFile = nil
+            syncAnchor = nil
+            player.setDelay(0)
+        }
         if language == "off" { player.subtitles(nil); return }
         let version = SubtitleService.version(current)
         if let path = state.synchronizedSubtitles?[version + "|" + language], FileManager.default.fileExists(atPath: path) {
@@ -794,7 +861,7 @@ import UniformTypeIdentifiers
             languages = [language, language == "fr" ? "ja" : "fr", "en"]
         } else { languages = [language] }
         let providers = languages.filter { hasOpenSubtitles || ($0 == "ja" && hasJimaku) }
-        useEnglishFallback()
+        if !keepFrench { useEnglishFallback() }
         guard !providers.isEmpty else { return }
         subtitleTask = Task {
             workingSubtitles = true
@@ -820,12 +887,12 @@ import UniformTypeIdentifiers
                     subtitleStatus = "\(best.language.uppercased()) téléchargé · correspondance exacte"
                 } else {
                     subtitleOptions = options
-                    if options.isEmpty { useEnglishFallback() }
+                    if options.isEmpty { if !keepFrench { useEnglishFallback() } }
                     else { subtitleStatus = "Choisis le fichier qui correspond à ta version." }
                 }
             } catch {
                 guard !Task.isCancelled, self.current == current else { return }
-                useEnglishFallback()
+                if !keepFrench { useEnglishFallback() }
                 subtitleStatus = error.localizedDescription
             }
         }

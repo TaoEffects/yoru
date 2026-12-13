@@ -211,7 +211,7 @@ struct Stage: View {
             updateSubtitleClearance()
         }
         .onChange(of: player.position) { _ in
-            if controls, controlsTimeout > 0, !player.paused, !subtitlePanel, !audioOutputPanel, !model.playerDownloadsOpen, seekValue == nil,
+            if controls, controlsTimeout > 0, !model.previewingSubtitles, !player.paused, !subtitlePanel, !audioOutputPanel, !model.playerDownloadsOpen, seekValue == nil,
                ProcessInfo.processInfo.systemUptime - visibility.lastActivity > Double(controlsTimeout) {
                 controls = false
                 if fullscreen, !queue { NSCursor.setHiddenUntilMouseMoves(true) }
@@ -372,14 +372,16 @@ struct Stage: View {
                         Label(label, systemImage: "captions.bubble")
                     }
                 }.buttonStyle(transportStyle(compact: compact, selected: subtitlePanel))
-                    .background(SubtitleOptionsAnchor { subtitlePanel.toggle(); reveal() })
+                    .background(SubtitleOptionsAnchor(model: model, mediaID: model.current?.id ?? "",
+                        click: { model.cycleSubtitles(); reveal() },
+                        action: { subtitlePanel.toggle(); reveal() }))
                     .popover(isPresented: $subtitlePanel, arrowEdge: .top) {
                         subtitles.environment(\.directionalLayer, 1)
                             .environment(\.directionalBack, { subtitlePanel = false })
                     }
                     .accessibilityAction(named: Text("Options des sous-titres")) { subtitlePanel.toggle(); reveal() }
-                    .help(englishInSubtitleCycle ? "Clic gauche pour JP, FR, EN ou Aucun. Clic droit pour les options."
-                        : "Clic gauche pour JP, FR ou Aucun. Clic droit pour les options.")
+                    .help(englishInSubtitleCycle ? "Clic ou C pour FR, JP et EN. Maintenir pour un aperçu FR/JP. Clic droit pour les options."
+                        : "Clic ou C pour basculer FR/JP. Maintenir pour un aperçu. Clic droit pour les options.")
                 Button {
                     if player.pictureInPictureActive {
                         player.stopPictureInPicture()
@@ -547,29 +549,62 @@ extension Notification.Name {
 }
 
 struct SubtitleOptionsAnchor: NSViewRepresentable {
+    let model: Model
+    let mediaID: String
+    let click: () -> Void
     let action: () -> Void
 
     final class Anchor: NSView {
+        weak var model: Model?
+        var mediaID = "" { didSet { if oldValue != mediaID { press.cancel() } } }
         var eventToken: Any?
+        var observer: NSObjectProtocol?
         var action: (() -> Void)?
+        var click: (() -> Void)?
+        let press = PlaybackPress()
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            press.cancel()
             if let eventToken { NSEvent.removeMonitor(eventToken); self.eventToken = nil }
-            guard window != nil else { return }
-            eventToken = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown]) { [weak self] event in
-                guard let self, event.window === self.window,
-                      event.type == .rightMouseDown || event.modifierFlags.contains(.control),
-                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                self.action?()
+            if let observer { NotificationCenter.default.removeObserver(observer); self.observer = nil }
+            guard let window else { return }
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification,
+                object: window, queue: .main) { [weak self] _ in self?.press.cancel() }
+            eventToken = NSEvent.addLocalMonitorForEvents(matching: [.rightMouseDown, .leftMouseDown, .leftMouseUp]) { [weak self] event in
+                guard let self else { return event }
+                let inside = event.window === self.window && !self.isHiddenOrHasHiddenAncestor
+                    && self.bounds.contains(self.convert(event.locationInWindow, from: nil))
+                if event.type == .leftMouseUp {
+                    guard self.press.isPressed else { return event }
+                    if !self.press.release(), inside { self.click?() }
+                    return nil
+                }
+                guard inside else { return event }
+                if event.type == .rightMouseDown || event.modifierFlags.contains(.control) {
+                    self.press.cancel()
+                    self.action?()
+                } else {
+                    self.press.begin { [weak self] in self?.model?.beginSubtitlePreview() }
+                        released: { [weak model = self.model] in model?.endSubtitlePreview() }
+                }
                 return nil
             }
         }
-        deinit { if let eventToken { NSEvent.removeMonitor(eventToken) } }
+        deinit {
+            if let eventToken { NSEvent.removeMonitor(eventToken) }
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+        }
     }
 
     func makeNSView(context: Context) -> Anchor { Anchor() }
-    func updateNSView(_ view: Anchor, context: Context) { view.action = action }
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.model = model
+        view.mediaID = mediaID
+        view.action = action
+        view.click = click
+    }
+    static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.press.cancel() }
 }
 
 struct EventActivity: NSViewRepresentable {

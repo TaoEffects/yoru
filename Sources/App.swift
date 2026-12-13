@@ -226,6 +226,8 @@ struct RootView: View {
     @AppStorage("interfaceLanguage") private var interfaceLanguage = "system"
     let topInset: CGFloat
     @State private var keyMonitor: Any?
+    @State private var subtitlePress = PlaybackPress()
+    @State private var subtitleKey: UInt16?
     @State private var spacePress = PlaybackPress()
     @State private var navigation = DirectionalNavigation()
     @State private var controllers = ControllerInput()
@@ -478,7 +480,14 @@ struct RootView: View {
     }
 
     private func handleEvent(_ event: NSEvent) -> NSEvent? {
+        if event.type == .keyDown, event.keyCode == subtitleKey { return nil }
         if event.type == .keyUp {
+            if event.keyCode == subtitleKey {
+                subtitleKey = nil
+                let held = subtitlePress.release()
+                if !held, canHoldSpace(in: event.window) { model.cycleSubtitles() }
+                return nil
+            }
             guard event.keyCode == 49, spacePress.isPressed else { return event }
             let held = spacePress.release()
             if !held, canHoldSpace(in: event.window) {
@@ -506,6 +515,9 @@ struct RootView: View {
     }
 
     private func cancelPlaybackHold() {
+        subtitleKey = nil
+        subtitlePress.cancel()
+        model.endSubtitlePreview()
         spacePress.cancel()
         model.player.cancelSpeedBoost()
     }
@@ -779,7 +791,13 @@ struct RootView: View {
             case "c":
                 if event.modifierFlags.contains(.shift) {
                     NotificationCenter.default.post(name: .yoruSubtitleOptions, object: nil)
-                } else { model.cycleSubtitles() }
+                } else {
+                    guard !event.isARepeat, canHoldSpace(in: window) else { return false }
+                    subtitleKey = event.keyCode
+                    subtitlePress.begin {
+                        if canHoldSpace(in: window) { model.beginSubtitlePreview() }
+                    } released: { model.endSubtitlePreview() }
+                }
             case "s":
                 guard let segment = model.player.currentSkip else { return false }
                 model.skipSegment(segment)

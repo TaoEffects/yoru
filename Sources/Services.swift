@@ -306,6 +306,22 @@ enum SubtitleService {
         return Array(try await fetch(query, exact: false).prefix(15))
     }
 
+    static func prepareJapanese(_ episode: Episode, anime: Anime) async throws -> URL? {
+        guard let number = episode.number, number > 0 else { return nil }
+        let key = Vault.get("jimaku")
+        guard !key.isEmpty else { return nil }
+        let files = try await jimaku(anime.id, number, key: key)
+        try Task.checkCancellation()
+        let names = files.map {
+            URL(fileURLWithPath: $0.name).deletingPathExtension().lastPathComponent
+                .replacingPattern(#"(?i)[. _-](ja|jpn|jp)(?:[. _-](sdh|cc))?$"#).normalized
+        }
+        let name = episode.url.deletingPathExtension().lastPathComponent.normalized
+        guard let i = SubtitleSwitch.matchingIndex(video: name, candidates: names),
+              files[i].url?.host == "jimaku.cc" else { return nil }
+        return try await fetch(files[i], for: episode)
+    }
+
     private static func jimaku(_ anime: Int, _ episode: Int, key: String) async throws -> [SubtitleCandidate] {
         struct Entry: Decodable { var id: Int }
         struct File: Decodable { var name: String; var url: URL; var size: Int }
@@ -346,6 +362,7 @@ enum SubtitleService {
         } else { throw Notice("Sous-titre indisponible.") }
         guard url.scheme == "https" else { throw Notice("Lien de sous-titre invalide.") }
         let data = try await HTTP.data(url, headers: headers)
+        try Task.checkCancellation()
         let ext = URL(fileURLWithPath: candidate.name).pathExtension.lowercased()
         guard types.contains(ext), !data.isEmpty else { throw Notice("Format de sous-titre non pris en charge.") }
         let directory = cacheDirectory(episode)

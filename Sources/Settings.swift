@@ -25,6 +25,7 @@ struct SettingsView: View {
     @AppStorage("hidePlayerNavigationWithControls") private var hidePlayerNavigationWithControls = true
     @AppStorage("autoAdvanceAtEnding") private var autoAdvanceAtEnding = true
     @AppStorage("introBehavior") private var introBehavior: IntroBehavior = .adaptive
+    @AppStorage("prepareJapanese") private var prepareJapanese = false
     @AppStorage("englishInSubtitleCycle") private var englishInSubtitleCycle = false
     @AppStorage("showRecommendations") private var showRecommendations = true
     @AppStorage("showArtworkBlur") private var showArtworkBlur = true
@@ -294,6 +295,7 @@ struct SettingsView: View {
                 settingChoice("Langue préférée", selection: $preferred,
                               choices: [("fr", "Français"), ("ja", "Japonais"), ("en", "Anglais"), ("off", "Aucun")])
                 settingToggle("Inclure l’anglais dans le cycle", isOn: $englishInSubtitleCycle)
+                settingToggle("Précharger les sous-titres japonais avec Jimaku", isOn: $prepareJapanese)
             }
 
             SettingsGroup(title: labels("Services en ligne")) {

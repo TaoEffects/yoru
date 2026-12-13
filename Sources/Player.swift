@@ -411,6 +411,13 @@ final class Player: ObservableObject {
         }
     }
 
+    // mpv's auto flag adds a track without selecting it.
+    func prepareSubtitle(_ url: URL, language: String) {
+        if command(["sub-add", url.path, "auto", language.uppercased(), language]) >= 0 {
+            refreshTracks()
+        }
+    }
+
     func addSubtitle(_ url: URL, language: String? = nil) {
         if command(["sub-add", url.path, "select", language.map { $0.uppercased() } ?? "", language ?? ""]) < 0 {
             error = "Impossible de charger ces sous-titres."

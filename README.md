@@ -53,7 +53,8 @@ Au premier lancement, choisis **Lecteur** pour ouvrir directement des vidéos, *
 - Par défaut, en lecture, **← / →** reculent ou avancent de cinq secondes et **↑ / ↓** règlent le volume. En pause, les flèches déplacent le focus et **Entrée** valide. Les manettes compatibles macOS utilisent le pavé directionnel, **A** pour valider et **B** pour revenir.
 - Le bouton **Image dans l’image** se trouve près des sous-titres. En changeant d’onglet, tu peux garder les commandes dans une bulle, ouvrir la vidéo flottante ou masquer le mini-lecteur.
 - Survole la barre du lecteur pour voir l’horodatage et, avec FFmpeg, une image de la scène. Les intros et génériques reconnus sont indiqués sur la barre.
-- Un clic gauche sur les sous-titres fait défiler JP, FR et Aucun. Un clic droit ouvre les autres pistes et les réglages de décalage.
+- Un clic sur les sous-titres ou la touche **C** bascule entre FR et JP. Maintenir le bouton ou C pendant 350 ms affiche temporairement l’autre piste si elle est chargée. Relâcher restaure la piste et son décalage. Le clic droit ou **Maj+C** donne accès aux autres pistes, à « Aucun » et aux réglages de décalage.
+- Dans **Réglages → Sous-titres**, le préchargement Jimaku est facultatif. Avec une clé configurée, à l’ouverture d’un épisode en sous-titres français sans piste JP, Yoru cherche une correspondance unique de nom de fichier et prépare la piste japonaise en arrière-plan. Les cas ambigus restent à choisir manuellement. Le préchargement ne vérifie pas le calage temporel.
 - Dans une saison, glisse sur les vignettes ou utilise **Maj + clic** pour changer le statut de plusieurs épisodes en une fois.
 - La fiche d’une série reprend le dernier épisode entamé dans la saison choisie. **Corbeille** déplace les vidéos sélectionnées après confirmation.
 
