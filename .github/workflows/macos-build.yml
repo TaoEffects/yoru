@@ -51,7 +51,7 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Info.plist)
           mkdir -p release
           "$RUNNER_TEMP/yoru-packaging/bin/dmgbuild" -s packaging/dmg-settings.py \
-            -D "app=$PWD/build/Yoru Public.app" -D "background=$PWD/build/installer-background.png" \
+            -D "app=$PWD/build/Yoru.app" -D "background=$PWD/build/installer-background.png" \
             Yoru "release/Yoru-$version-macOS-universal.dmg"
           (cd release && shasum -a 256 "Yoru-$version-macOS-universal.dmg" > "Yoru-$version-SHA256.txt")
       - uses: actions/upload-artifact@v4

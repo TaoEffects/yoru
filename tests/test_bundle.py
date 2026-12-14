@@ -13,7 +13,7 @@ class BundleTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.app = Path(self.temp.name) / "Yoru Public.app"
+        self.app = Path(self.temp.name) / "Yoru.app"
         self.frameworks = self.app / "Contents/Frameworks"
         self.frameworks.mkdir(parents=True)
         (self.app / "Contents/MacOS").mkdir()

@@ -97,7 +97,7 @@ private struct VisualControlStyle: ButtonStyle {
     @AppStorage("interfaceLanguage") private var interfaceLanguage = "system"
     @AppStorage(YoruUsageMode.preferenceKey) private var usagePreference = ""
     var body: some Scene {
-        WindowGroup("Yoru Public") {
+        WindowGroup("Yoru") {
             GeometryReader { geometry in
                 RootView(model: model, topInset: geometry.safeAreaInsets.top)
                     .ignoresSafeArea(.container, edges: .top)

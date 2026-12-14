@@ -180,6 +180,11 @@ struct SettingsView: View {
 
             Spacer()
 
+            Text("GitHub · " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
+                .font(YoruTypography.text(13))
+                .foregroundStyle(theme.mutedText)
+                .padding(.horizontal, 10)
+
             Button { dismiss() } label: {
                 Label(labels("Fermer"), systemImage: "xmark")
                     .frame(maxWidth: .infinity, alignment: .leading)

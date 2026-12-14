@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -eu
 cd "${0:A:h}"
-APP="${1:-$PWD/build/Yoru Public.app}"
+APP="${1:-$PWD/build/Yoru.app}"
 APP="${APP:a}"
 MPV="${MPV_DEPS:-$PWD/mpv-deps}"
 MPV_VERSION=v0.42.3

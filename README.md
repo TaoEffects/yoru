@@ -1,10 +1,16 @@
+<img src="docs/brand/Yoru-04-icon.png" alt="Logo de Yoru, un chat endormi dans un croissant de lune rose" width="104" />
+
 # Yoru
+
+Le logo **04** représente un chat endormi dans un croissant de lune, sous une étoile. Le symbole compact est dessiné directement dans la barre de navigation pour rester lisible en mode clair et sombre. [Icône vectorielle](docs/brand/Yoru-04-app.svg) · [Logo avec le nom Yoru](docs/brand/Yoru-04-wordmark-light.svg)
 
 Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notamment les fichiers MKV, MP4 et WebM, reprend au dernier passage regardé et regroupe les épisodes par saison.
 
 ## Télécharger
 
-Ouvre **Yoru-1.3.1-macOS-universal.dmg**, puis glisse **Yoru Public** dans le dossier **Applications** de la fenêtre. Le même téléchargement contient les versions Intel et Apple Silicon pour macOS Ventura (13) et versions ultérieures. [Télécharger Yoru](https://github.com/TaoEffects/yoru/releases/latest)
+[Télécharger la dernière version publiée](https://github.com/TaoEffects/yoru/releases/latest) pour Mac Intel ou Apple Silicon sous macOS Ventura 13 ou ultérieur. La version 1.3.1 du DMG porte encore le nom « Yoru Public ». Dans cette branche, la version 1.3.2 s’appelle **Yoru**.
+
+Glisse l’application du DMG dans Applications. Pour conserver une autre édition déjà nommée Yoru, crée d’abord un sous-dossier `Applications/TaoEffects` et dépose la version GitHub dedans. Si le Finder propose de remplacer l’autre édition, annule. Le repère **GitHub** en bas des réglages et l’identifiant `io.github.taoeffects.yoru` permettent de reconnaître cette édition. Ses dossiers de données gardent leur ancien nom pour conserver l’historique.
 
 Le lecteur vidéo et le moteur BitTorrent sont inclus. **IINA et VLC ne sont pas nécessaires**, ni pour l’installation ni pour la lecture. Cette édition est signée localement et n’est pas notariée par Apple. Selon la version de macOS, l’ouverture peut demander une autorisation dans Réglages Système. [Aide macOS sur l’ouverture d’une app téléchargée](https://support.apple.com/fr-fr/guide/mac-help/mh40616/mac)
 
@@ -85,10 +91,10 @@ Sur un Mac avec Xcode 26 ou plus récent sélectionné en ligne de commande, ins
 ./build.sh
 ```
 
-L’app est créée dans `build/Yoru Public.app`. La compilation vérifie automatiquement les bibliothèques embarquées et leurs dépendances sur Intel et Apple Silicon : un lien externe vers IINA ou Homebrew, ou une bibliothèque manquante, bloque la livraison. Pour vérifier une app déjà compilée :
+L’app est créée dans `build/Yoru.app`. La compilation vérifie automatiquement les bibliothèques embarquées et leurs dépendances sur Intel et Apple Silicon : un lien externe vers IINA ou Homebrew, ou une bibliothèque manquante, bloque la livraison. Pour vérifier une app déjà compilée :
 
 ```sh
-python3 tools/check-bundle.py "build/Yoru Public.app"
+python3 tools/check-bundle.py "build/Yoru.app"
 ```
 
 Tests des accès au Trousseau (backend simulé, sans lire les clés personnelles) et de la vérification du bundle :
@@ -105,6 +111,6 @@ Pour créer le DMG, utilise [dmgbuild](https://dmgbuild.readthedocs.io/en/stable
 
 ```sh
 swift packaging/render-dmg-background.swift Resources/Fonts build/installer-background.png
-dmgbuild -s packaging/dmg-settings.py -D "app=$PWD/build/Yoru Public.app" \
+dmgbuild -s packaging/dmg-settings.py -D "app=$PWD/build/Yoru.app" \
   -D "background=$PWD/build/installer-background.png" Yoru build/Yoru-macOS-universal.dmg
 ```
