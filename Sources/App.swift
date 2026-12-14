@@ -594,8 +594,7 @@ struct RootView: View {
         return ZStack {
             HStack {
                 HStack(spacing: 7) {
-                    Image(player || theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
-                        .renderingMode(.original).resizable().scaledToFit()
+                    YoruMark(dark: player || theme.colorScheme == .dark)
                         .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
                         .accessibilityHidden(true)
                     Text("Yoru").font(YoruTypography.display(compact ? 26 : 31, italic: true)).foregroundStyle(primary).offset(y: -1)

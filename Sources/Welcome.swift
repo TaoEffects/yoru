@@ -100,8 +100,7 @@ struct WelcomeView: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                Image(theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
-                    .renderingMode(.original).resizable().scaledToFit().frame(width: 35, height: 35)
+                YoruMark(dark: theme.colorScheme == .dark).frame(width: 35, height: 35)
                     .accessibilityHidden(true)
                 Text("Yoru").font(YoruTypography.display(35, italic: true))
             }
