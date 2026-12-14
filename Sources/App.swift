@@ -594,7 +594,10 @@ struct RootView: View {
         return ZStack {
             HStack {
                 HStack(spacing: 7) {
-                    Image(systemName: "moon.stars.fill").font(.system(size: compact ? 13 : 15, weight: .medium)).foregroundStyle(tint)
+                    Image(player || theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
+                        .renderingMode(.original).resizable().scaledToFit()
+                        .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
+                        .accessibilityHidden(true)
                     Text("Yoru").font(YoruTypography.display(compact ? 26 : 31, italic: true)).foregroundStyle(primary).offset(y: -1)
                 }.accessibilityElement(children: .combine)
                 Spacer()

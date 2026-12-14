@@ -17,6 +17,7 @@ if [[ ! -f "$MPV/libmpv-$MPV_VERSION-macos-arm64/lib/libmpv.2.dylib" || ! -f "$M
   exit 1
 fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$FRAMEWORKS" obj
+cp Resources/YoruCat*.png "$APP/Contents/Resources/"
 cp Info.plist "$APP/Contents/"
 cp retime.py "$APP/Contents/Resources/"
 cp -R Resources/Fonts "$APP/Contents/Resources/"
@@ -46,7 +47,7 @@ for architecture in arm64 x86_64; do
     -DOPENSSL_NO_SSL2 -DTORRENT_SSL_PEERS -DTORRENT_USE_LIBCRYPTO -DTORRENT_USE_OPENSSL -D_FILE_OFFSET_BITS=64 \
     -I"$DEPS/libtorrent-2.0.11/include" -isystem "$DEPS/ssl-$architecture/include" -isystem "$DEPS/boost_1_88_0" \
     -c Sources/Native/TorrentBridge.mm -o "obj/TorrentBridge-$architecture.o"
-  xcrun swiftc -swift-version 5 -O -suppress-warnings \
+  xcrun swiftc -j 4 -swift-version 5 -O -suppress-warnings \
     -target "${architecture}-apple-macosx13.0" -sdk "$SDK" \
     -file-prefix-map "$PWD=." \
     -import-objc-header Sources/MPV/Bridge.h \
