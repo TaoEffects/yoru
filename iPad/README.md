@@ -1,4 +1,4 @@
-# Yoru pour iPad · 1.5.1 bêta 7
+# Yoru pour iPad · 1.5.2 bêta 8
 
 Lecteur vidéo avec bibliothèque par série et saison, téléchargements BitTorrent sélectifs et reprise de lecture. Cible iPad ARM64 sous iPadOS 15 ou ultérieur. Testé sur iPad Air 2 sous iPadOS 15.8.5. Les performances du décodage logiciel, en particulier en AV1, dépendent du modèle et du fichier.
 
@@ -19,6 +19,8 @@ Dans Xcode, sélectionner la cible Yoru et son équipe dans Signing & Capabiliti
 Pour générer les paquets locaux, lancer `./yoru build`. Le dossier Build contient une IPA signée localement et un paquet pour Sileo rootless. L’IPA nécessite une signature de développement appropriée pour une installation standard. Pour mettre à jour l’édition Sileo, fermer Yoru puis ouvrir le .deb dans Sileo sans désinstaller la version précédente.
 
 ## Utilisation
+
+La version 1.5.2 partage la barre de navigation entre le lecteur et les autres onglets. Toucher un autre onglet enregistre la position et ferme le lecteur. Toucher Lecture rouvre le dernier épisode. La transition est à vérifier sur appareil, notamment en cas de changement rapide pendant un téléchargement.
 
 - Dans Réglages → Stockage, vérifier le dossier. En cas de refus, choisir dans Fichiers un dossier local vide et accessible. Conserver cette sélection lors des mises à jour.
 - Importer un fichier .torrent ou chercher une série. Déplier les variantes du pack ou les épisodes et sélectionner les vidéos. Garder Yoru au premier plan pendant le transfert. Utiliser des contenus dont le partage est autorisé. Les pairs BitTorrent peuvent voir votre adresse IP.

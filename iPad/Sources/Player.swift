@@ -220,7 +220,10 @@ struct Player: View {
   @State var readChapters = false
   @State var lookup: Task<Void, Never>?
   @State var index = 0
-  @State var visible = false
+  var visible: Bool {
+    get { m.playerControls }
+    nonmutating set { if m.playerControls != newValue { m.playerControls = newValue } }
+  }
   @State var playing = false
   @State var failure = false
   @State var ended = false
@@ -516,21 +519,25 @@ struct Player: View {
     if let tab { m.tab = tab }
     queue = false
     tracksPanel = nil
-    visible = false
-    DispatchQueue.main.asyncAfter(deadline: .now() + (reduced ? 0 : 0.14)) { m.playing = nil }
+    m.playing = nil
   }
-  var navigation: Binding<Tab> {
-    Binding(
-      get: { .player },
-      set: { choice in
-        if choice == .player {
-          queue = false
-          tracksPanel = nil
-          reveal()
-        } else {
-          leave(choice)
-        }
-      })
+  func handleHeader(_ action: StateModel.PlayerAction) {
+    guard !leaving, m.playing?.id == start.id else { return }
+    switch action {
+    case .select(let tab) where tab != .player:
+      leave(tab)
+    case .select:
+      queue = false
+      tracksPanel = nil
+      reveal()
+    case .settings:
+      queue = false
+      tracksPanel = nil
+      reveal()
+      resumeAfterSettings = vlc.isPlaying
+      vlc.pause()
+      settings = true
+    }
   }
   var barMotion: Animation? {
     if reduced { return nil }
@@ -538,19 +545,10 @@ struct Player: View {
       ? .spring(response: 0.39, dampingFraction: 0.86, blendDuration: 0.12)
       : .timingCurve(0.35, 0, 0.35, 1, duration: 0.26)
   }
-  func top(_ width: CGFloat, _ space: CGFloat) -> some View {
+  func top(_ space: CGFloat) -> some View {
     VStack(spacing: 0) {
-      YoruHeader(
-        selection: navigation, width: width, theme: .nuit, transfers: m.snapshot.active.count,
-        cinema: true
-      ) {
-        queue = false
-        tracksPanel = nil
-        reveal()
-        resumeAfterSettings = vlc.isPlaying
-        vlc.pause()
-        settings = true
-      }
+      // The persistent header belongs to Main. Reserve its height above the title.
+      Color.clear.frame(height: 54).allowsHitTesting(false)
       if showTitle {
         HStack(spacing: 12) {
           Text(current.seriesTitle).font(
@@ -656,7 +654,7 @@ struct Player: View {
             adjustment = nil
           })
         VStack(spacing: 0) {
-          top(g.size.width, margin)
+          top(margin)
             .offset(y: visible || reduced || !hideBar ? 0 : -14).opacity(
               visible || !hideBar ? 1 : 0
             )
@@ -710,6 +708,7 @@ struct Player: View {
         player.autoSelected = false
         player.chooseSubs()
       }
+      .onReceive(m.playerActions, perform: handleHeader)
       .onReceive(clock) { _ in if !leaving && !settings { tick() } }
       .onChange(of: phase) { p in
         if p != .active { restoreBrightness() }
@@ -724,8 +723,10 @@ struct Player: View {
           restoreBrightness()
           clearCredits()
           player.end()
-          try? AVAudioSession.sharedInstance().setActive(
-            false, options: .notifyOthersOnDeactivation)
+          if m.playing == nil {
+            try? AVAudioSession.sharedInstance().setActive(
+              false, options: .notifyOthersOnDeactivation)
+          }
         }
       }
   }

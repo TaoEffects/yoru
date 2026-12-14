@@ -78,6 +78,12 @@ struct Pick: Identifiable {
   @Published var searched = false
   @Published var art: String?
   @Published var pick: Pick?
+  enum PlayerAction {
+    case select(Tab)
+    case settings
+  }
+  let playerActions = PassthroughSubject<PlayerAction, Never>()
+  @Published var playerControls = true
   @Published var playing: Episode?
   @Published var last = UserDefaults.standard.string(forKey: "last")
   var current: Episode? { snapshot.episodes.first { $0.id == last } }
@@ -106,6 +112,7 @@ struct Pick: Identifiable {
     last = e.id
     UserDefaults.standard.set(e.id, forKey: "last")
     playlist = shows.first { $0.id == e.info.key }?.playlist(start: e) ?? [e]
+    playerControls = true
     playing = e
     UIApplication.shared.isIdleTimerDisabled = true
   }
@@ -173,6 +180,7 @@ struct Main: View {
   @AppStorage("animatePlaybackButtons") var animate = true
   @AppStorage("lightweight") var lightweight = false
   @State var settings = false
+  @AppStorage("hidePlayerNavigationWithControls") var hidePlayerBar = true
   @State var openShows = Set<String>()
   @State var importing = false
   @State var sharing: Episode?
@@ -215,15 +223,7 @@ struct Main: View {
           }.frame(maxWidth: .infinity, alignment: .leading).padding(
             .horizontal, geo.size.width < 550 ? 14 : 29
           ).padding(.top, 17).padding(.bottom, 40)
-        }.id(m.tab).transition(
-          reduced
-            ? .opacity
-            : .asymmetric(
-              insertion: .opacity.combined(with: .offset(y: 17)).combined(
-                with: .scale(scale: 0.982, anchor: .top)),
-              removal: .opacity.combined(with: .offset(y: -8)))
-        ).padding(.top, 72)
-        header(geo.size.width)
+        }.id(m.tab).transition(.opacity).padding(.top, 72)
       }
     }
     .font(bodyFont()).foregroundColor(theme.primary).tint(theme.accent).preferredColorScheme(
@@ -243,17 +243,19 @@ struct Main: View {
           }
           .environment(\.colorScheme, .dark)
           .ignoresSafeArea()
-          .transition(
-            reduced || !animate || lightweight
-              ? .opacity : .opacity.combined(with: .scale(scale: 0.983, anchor: .center))
-          )
+          .transition(.opacity)
           .zIndex(5)
         }
+      }
+      .overlay(alignment: .top) {
+        GeometryReader { geo in
+          header(geo.size.width)
+        }.frame(height: m.playing == nil ? 66 : 54)
       }
       .statusBar(hidden: m.playing != nil)
       .animation(
         reduced || !animate || lightweight
-          ? nil : .timingCurve(0.23, 0.82, 0.29, 1, duration: 0.32),
+          ? nil : .timingCurve(0.22, 0.76, 0.26, 1, duration: 0.22),
         value: m.playing != nil
       )
   }
@@ -265,7 +267,7 @@ struct Main: View {
           $0.disablesAnimations = true
         }
       }
-      .animation(reduced || !animate || lightweight ? nil : YoruMotion.reveal, value: m.tab)
+      .animation(reduced || !animate || lightweight ? nil : .easeOut(duration: 0.18), value: m.tab)
       .animation(reduced ? nil : YoruMotion.selection, value: theme)
       .task { await m.start() }
       .onReceive(timer) { _ in
@@ -325,13 +327,28 @@ struct Main: View {
       }
   }
   func header(_ w: CGFloat) -> some View {
-    YoruHeader(
+    let cinema = m.playing != nil
+    let shown = !cinema || !hidePlayerBar || m.playerControls
+    return YoruHeader(
       selection: Binding(
-        get: { m.tab },
+        get: { m.playing == nil ? m.tab : .player },
         set: { t in
-          if t == .player, let current = m.current { m.play(current) } else { m.tab = t }
-        }), width: w, theme: theme, transfers: m.snapshot.active.count
-    ) { settings = true }
+          if m.playing != nil {
+            m.playerActions.send(.select(t))
+          } else if t == .player, let current = m.current {
+            m.play(current)
+          } else {
+            m.tab = t
+          }
+        }), width: w, theme: cinema ? .nuit : theme, transfers: m.snapshot.active.count,
+      cinema: cinema
+    ) {
+      if m.playing != nil { m.playerActions.send(.settings) } else { settings = true }
+    }
+    .environment(\.colorScheme, cinema ? .dark : theme.colorScheme)
+    .opacity(shown ? 1 : 0)
+    .accessibilityHidden(!shown).allowsHitTesting(shown)
+    .animation(reduced || !animate || lightweight ? nil : .easeOut(duration: 0.18), value: shown)
   }
   func art(_ link: String?, fallback: String? = nil, series: String? = nil) -> some View {
     Artwork(link: link, fallback: fallback, series: series, theme: theme)
@@ -808,7 +825,8 @@ struct Preferences: View {
     VStack(alignment: .leading, spacing: 9) {
       HStack {
         Image(theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
-          .renderingMode(.original).resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
+          .renderingMode(.original).resizable().scaledToFit().frame(width: 32, height: 32)
+          .accessibilityHidden(true)
         Text("Yoru").font(.custom("InstrumentSerif-Italic", size: 32))
       }.padding(.horizontal, 13).padding(.bottom, 19)
       ForEach(SectionID.allCases, id: \.self) { item in
@@ -825,7 +843,10 @@ struct Preferences: View {
         }
       }
       Spacer()
-      Text("Yoru pour iPad  ·  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(bodyFont(14)).foregroundColor(theme.mutedText).padding(
+      Text(
+        "Yoru pour iPad  ·  "
+          + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+      ).font(bodyFont(14)).foregroundColor(theme.mutedText).padding(
         .leading, 12)
     }.padding(.vertical, 25).padding(.horizontal, 12).frame(width: 204)
       .background(theme.card.opacity(0.45))
