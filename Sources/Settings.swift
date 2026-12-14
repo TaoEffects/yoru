@@ -25,10 +25,12 @@ struct SettingsView: View {
     @AppStorage("hidePlayerNavigationWithControls") private var hidePlayerNavigationWithControls = true
     @AppStorage("autoAdvanceAtEnding") private var autoAdvanceAtEnding = true
     @AppStorage("introBehavior") private var introBehavior: IntroBehavior = .adaptive
+    @AppStorage("prepareJapaneseDownloads") private var prepareJapaneseDownloads = false
     @AppStorage("prepareJapanese") private var prepareJapanese = false
     @AppStorage("englishInSubtitleCycle") private var englishInSubtitleCycle = false
     @AppStorage("showRecommendations") private var showRecommendations = true
     @AppStorage("showArtworkBlur") private var showArtworkBlur = true
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @AppStorage("automaticDownloadSelection") private var automaticDownloadSelection = true
     @AppStorage("torrentGroups") private var groups = NyaaSource.defaults
     @AppStorage("minimumSeeds") private var seeds = 8
@@ -219,6 +221,7 @@ struct SettingsView: View {
 
             SettingsGroup(title: labels("Interface")) {
                 settingToggle("Fonds floutés", isOn: $showArtworkBlur)
+                settingToggle("Anti-spoiler · masquer les titres et images des épisodes non vus", isOn: $hideSpoilers)
                 settingToggle("Libellés en minuscules", isOn: $lowercaseInterface)
                 settingToggle("Interface légère", isOn: $lightweight)
             }
@@ -300,7 +303,8 @@ struct SettingsView: View {
                 settingChoice("Langue préférée", selection: $preferred,
                               choices: [("fr", "Français"), ("ja", "Japonais"), ("en", "Anglais"), ("off", "Aucun")])
                 settingToggle("Inclure l’anglais dans le cycle", isOn: $englishInSubtitleCycle)
-                settingToggle("Précharger les sous-titres japonais avec Jimaku", isOn: $prepareJapanese)
+                settingToggle("Précharger le japonais à l’ouverture avec Jimaku", isOn: $prepareJapanese)
+                settingToggle("Préparer le japonais dès la fin du téléchargement avec Jimaku", isOn: $prepareJapaneseDownloads)
             }
 
             SettingsGroup(title: labels("Services en ligne")) {

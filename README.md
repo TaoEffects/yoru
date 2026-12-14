@@ -8,7 +8,7 @@ Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notammen
 
 ## Télécharger
 
-[Télécharger la dernière version publiée](https://github.com/TaoEffects/yoru/releases/latest) pour Mac Intel ou Apple Silicon sous macOS Ventura 13 ou ultérieur. La version 1.3.1 du DMG porte encore le nom « Yoru Public ». Dans cette branche, la version 1.3.2 s’appelle **Yoru**.
+[Télécharger la dernière version publiée](https://github.com/TaoEffects/yoru/releases/latest) pour Mac Intel ou Apple Silicon sous macOS Ventura 13 ou ultérieur. La version 1.3.1 du DMG porte encore le nom « Yoru Public ». Dans cette branche, la version 1.3.3 s’appelle **Yoru**.
 
 Glisse l’application du DMG dans Applications. Pour conserver une autre édition déjà nommée Yoru, crée d’abord un sous-dossier `Applications/TaoEffects` et dépose la version GitHub dedans. Si le Finder propose de remplacer l’autre édition, annule. Le repère **GitHub** en bas des réglages et l’identifiant `io.github.taoeffects.yoru` permettent de reconnaître cette édition. Ses dossiers de données gardent leur ancien nom pour conserver l’historique.
 
@@ -60,7 +60,10 @@ Au premier lancement, choisis **Lecteur** pour ouvrir directement des vidéos, *
 - Le bouton **Image dans l’image** se trouve près des sous-titres. En changeant d’onglet, tu peux garder les commandes dans une bulle, ouvrir la vidéo flottante ou masquer le mini-lecteur.
 - Survole la barre du lecteur pour voir l’horodatage et, avec FFmpeg, une image de la scène. Les intros et génériques reconnus sont indiqués sur la barre.
 - Un clic sur les sous-titres ou la touche **C** bascule entre FR et JP. Maintenir le bouton ou C pendant 350 ms affiche temporairement l’autre piste si elle est chargée. Relâcher restaure la piste et son décalage. Le clic droit ou **Maj+C** donne accès aux autres pistes, à « Aucun » et aux réglages de décalage.
+- Dans le menu des sous-titres, **FR + JP** affiche les kanji en haut et le français en bas pour cet épisode. Les deux pistes de dialogue doivent être chargées. Le décalage se règle séparément. Clique à nouveau pour revenir au français seul. **Copier FR** et **Copier JP** copient la réplique présente à cet instant sur les pistes texte.
+- Le mode **Anti-spoiler** masque les vignettes des épisodes non vus dans la bibliothèque et la file, et conserve les numéros et la progression. Un clic droit sur une carte révèle son image. Sur les fiches, clique sur l’œil barré pour révéler un titre si l’épisode n’est pas reconnu comme vu.
 - Dans **Réglages → Sous-titres**, le préchargement Jimaku est facultatif. Avec une clé configurée, à l’ouverture d’un épisode en sous-titres français sans piste JP, Yoru cherche une correspondance unique de nom de fichier et prépare la piste japonaise en arrière-plan. Les cas ambigus restent à choisir manuellement. Le préchargement ne vérifie pas le calage temporel.
+- Une deuxième option Jimaku traite les nouveaux téléchargements terminés, vidéo par vidéo, une fois le lot indexé. Elle vérifie les pistes locales, les fichiers annexes et le cache avant la recherche. Les fichiers non identifiés ou ambigus restent à traiter manuellement. Les deux options sont désactivées par défaut.
 - Dans une saison, glisse sur les vignettes ou utilise **Maj + clic** pour changer le statut de plusieurs épisodes en une fois.
 - La fiche d’une série reprend le dernier épisode entamé dans la saison choisie. **Corbeille** déplace les vidéos sélectionnées après confirmation.
 

@@ -306,7 +306,8 @@ enum SubtitleService {
         return Array(try await fetch(query, exact: false).prefix(15))
     }
 
-    static func prepareJapanese(_ episode: Episode, anime: Anime) async throws -> URL? {
+    static func prepareJapanese(_ episode: Episode, anime: Anime, background: Bool = false) async throws -> URL? {
+        let initialVersion = version(episode)
         guard let number = episode.number, number > 0 else { return nil }
         let key = Vault.get("jimaku")
         guard !key.isEmpty else { return nil }
@@ -318,8 +319,9 @@ enum SubtitleService {
         }
         let name = episode.url.deletingPathExtension().lastPathComponent.normalized
         guard let i = SubtitleSwitch.matchingIndex(video: name, candidates: names),
-              files[i].url?.host == "jimaku.cc" else { return nil }
-        return try await fetch(files[i], for: episode)
+              files[i].url?.host == "jimaku.cc", version(episode) == initialVersion,
+              !background || UserDefaults.standard.bool(forKey: "prepareJapaneseDownloads") else { return nil }
+        return try await fetch(files[i], for: episode, expectedVersion: background ? initialVersion : nil)
     }
 
     private static func jimaku(_ anime: Int, _ episode: Int, key: String) async throws -> [SubtitleCandidate] {
@@ -338,7 +340,7 @@ enum SubtitleService {
         return Array(candidates.prefix(20))
     }
 
-    static func fetch(_ candidate: SubtitleCandidate, for episode: Episode) async throws -> URL {
+    static func fetch(_ candidate: SubtitleCandidate, for episode: Episode, expectedVersion: String? = nil) async throws -> URL {
         let url: URL
         var headers: [String: String] = [:]
         if let directURL = candidate.url {
@@ -365,6 +367,10 @@ enum SubtitleService {
         try Task.checkCancellation()
         let ext = URL(fileURLWithPath: candidate.name).pathExtension.lowercased()
         guard types.contains(ext), !data.isEmpty else { throw Notice("Format de sous-titre non pris en charge.") }
+        if let expectedVersion {
+            guard version(episode) == expectedVersion, UserDefaults.standard.bool(forKey: "prepareJapaneseDownloads")
+            else { throw CancellationError() }
+        }
         let directory = cacheDirectory(episode)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = candidate.language + "-" + digest(candidate.id) + "." + ext

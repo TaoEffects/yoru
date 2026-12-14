@@ -12,6 +12,7 @@ struct Stage: View {
     @State private var subtitlePanel = false
     @State private var audioOutputPanel = false
     @State private var advanced = false
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @State private var queue = false
     private final class Visibility { var lastActivity = 0.0 }
     @State private var visibility = Visibility()
@@ -365,7 +366,7 @@ struct Stage: View {
                 HStack(spacing: 6) {
                 Button { model.cycleSubtitles(); reveal() } label: {
                     let active = player.tracks.first { $0.kind == "sub" && $0.id == player.activeSubtitle }?.shortLanguage
-                    let label = active == "ja" ? "JP" : active?.uppercased().nonEmpty ?? "Aucun"
+                    let label = player.japaneseLine != nil ? "FR + JP" : (active == "ja" ? "JP" : active?.uppercased().nonEmpty ?? "Aucun")
                     if compact {
                         Image(systemName: "captions.bubble").accessibilityLabel("Sous-titres · " + label)
                     } else {
@@ -426,6 +427,36 @@ struct Stage: View {
             .help(labels(action)).accessibilityLabel(labels(action)).disabled(player.duration <= 0)
     }
 
+    private var dialogueControls: some View {
+        let paired = player.japaneseLine != nil
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button("FR + JP") { model.toggleDialoguePair() }
+                    .buttonStyle(ControlStyle(selected: paired))
+                    .disabled(!paired && !model.hasDialoguePair)
+                    .help("Japonais en haut, français en bas pour cet épisode")
+                Spacer()
+                Button(paired ? "Copier FR" : "Copier la réplique") { model.copyDialogue(secondary: false) }
+                    .buttonStyle(DirectionalPlainStyle()).disabled(player.activeSubtitle == nil)
+                if paired {
+                    Button("Copier JP") { model.copyDialogue(secondary: true) }
+                        .buttonStyle(DirectionalPlainStyle())
+                }
+            }
+            if paired {
+                HStack {
+                    Text("Décalage JP")
+                    Button("−") { model.changeJapaneseDelay(player.japaneseDelay - 0.25) }.buttonStyle(ControlStyle())
+                    Text(String(format: "%+.2f s", player.japaneseDelay)).monospacedDigit()
+                    Button("+") { model.changeJapaneseDelay(player.japaneseDelay + 0.25) }.buttonStyle(ControlStyle())
+                    Button("Réinitialiser") { model.changeJapaneseDelay(0) }.buttonStyle(DirectionalPlainStyle())
+                }.font(.caption)
+            } else if !model.hasDialoguePair {
+                Text("Le double affichage nécessite deux pistes de dialogue FR et JP.").font(.caption).foregroundStyle(soft)
+            }
+        }
+    }
+
     private var subtitles: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
@@ -445,6 +476,7 @@ struct Stage: View {
                         Button("Chercher en anglais") { close(); model.pickSubtitles("en") }.buttonStyle(ControlStyle())
                     }.fixedSize()
                 }
+                dialogueControls
                 if model.workingSubtitles { ProgressView().controlSize(.small) }
                 if !model.subtitleStatus.isEmpty { Text(model.subtitleStatus).font(.caption).foregroundStyle(soft) }
                 ForEach(model.subtitleOptions) { result in
@@ -452,7 +484,7 @@ struct Stage: View {
                         .buttonStyle(DirectionalPlainStyle()).font(.caption).lineLimit(2)
                 }
                 Divider()
-                Text("Décalage").font(.headline)
+                Text(player.japaneseLine == nil ? "Décalage" : "Décalage FR").font(.headline)
                 HStack {
                     Button("Plus tôt") { model.changeDelay(player.delay - 0.25) }.buttonStyle(ControlStyle())
                     Text(String(format: "%+.2f s", player.delay)).monospacedDigit().frame(minWidth: 50)
@@ -502,13 +534,14 @@ struct Stage: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(model.playlist) { episode in
+                            let concealed = hideSpoilers && !model.progress(episode).watched
                             Button { model.play(episode) } label: {
                                 HStack {
                                     Image(systemName: model.current == episode ? "play.fill" : model.progress(episode).watched ? "checkmark" : "play").foregroundStyle(mint)
-                                    EpisodeStill(episode: episode, width: 47, height: 29)
+                                    ProtectedStill(episode: episode, hidden: concealed, width: 47, height: 29)
                                     Text(episode.number.map {
                                         labels(episode.season == model.current?.season ? "Épisode \($0)" : episode.display)
-                                    } ?? episode.title)
+                                    } ?? (concealed ? "Épisode" : episode.title))
                                         .font(YoruTypography.text(15, strong: true)).lineLimit(2)
                                     Spacer()
                                 }.padding(10).background(model.current == episode ? mint.opacity(0.14) : .clear, in: Capsule()).contentShape(Rectangle())

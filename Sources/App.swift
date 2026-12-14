@@ -831,6 +831,19 @@ struct RootView: View {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             let loaded = model.player.loaded && model.player.duration > 0 && model.player.position > 0 && model.player.surface.renderedFrames > 0 && model.player.error.isEmpty
             print("PLAYBACK loaded=\(model.player.loaded) duration=\(model.player.duration) position=\(model.player.position) tracks=\(model.player.tracks.count) skips=\(model.player.skips.count) frames=\(model.player.surface.renderedFrames) error=\(model.player.error)")
+            if arguments.contains("--test-dialogue-pair") {
+                guard loaded, model.hasDialoguePair else { exit(4) }
+                model.toggleDialoguePair()
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                guard model.player.dialogueText(secondary: false) == "Bonjour",
+                      model.player.dialogueText(secondary: true) == "こんにちは" else { exit(5) }
+                let original = model.player.activeSubtitle
+                model.toggleDialoguePair()
+                guard original != nil, model.player.activeSubtitle == original,
+                      model.player.japaneseLine == nil, model.player.dialogueText(secondary: true) == nil else { exit(6) }
+                print("PASS dialogue FR + JP, lecture des deux textes et retour FR")
+                exit(0)
+            }
             if loaded, arguments.contains("--test-player-chrome"),
                let window = windowReference.window ?? NSApp.keyWindow {
                 let ratio = window.frame.width / window.frame.height
@@ -911,12 +924,14 @@ struct RootView: View {
 }
 
 struct LibraryView: View {
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @Environment(\.miniPlaybackClearance) private var miniPlaybackClearance
     @ObservedObject var model: Model
     @Binding var backdrop: URL?
     let navigationClearance: CGFloat
     @Environment(\.yoruTheme) private var theme
     @Environment(\.yoruLabels) private var labels
+    @State private var revealed: Set<String> = []
     @State private var editShow: Series?
     @State private var planSheet = false
     @State private var plannedTitle = ""
@@ -1324,11 +1339,12 @@ struct LibraryView: View {
 
     func row(_ episode: Episode) -> some View {
         let status = model.progress(episode)
+        let concealed = hideSpoilers && !status.watched && !revealed.contains(episode.id)
         let focused = model.libraryEpisodeFocus == episode.id
         let selected = model.episodeSelection.contains(episode.id)
         let title = episode.number.map {
             labels(model.librarySeason != nil ? "Épisode \($0)" : episode.display)
-        } ?? episode.title
+        } ?? (concealed ? "Épisode" : episode.title)
         let selecting = !model.episodeSelection.isEmpty
         let action = selecting ? (selected ? "Retirer de la sélection" : "Sélectionner") : "Lire"
         return Button { chooseEpisodeCard(episode) } label: {
@@ -1337,7 +1353,7 @@ struct LibraryView: View {
                     .aspectRatio(2.18, contentMode: .fit)
                     .overlay {
                         GeometryReader { geometry in
-                            EpisodeStill(episode: episode, width: geometry.size.width, height: geometry.size.height)
+                            ProtectedStill(episode: episode, hidden: concealed, width: geometry.size.width, height: geometry.size.height)
                         }
                     }
                     .overlay(alignment: .bottomLeading) {
@@ -1383,7 +1399,7 @@ struct LibraryView: View {
             .contentShape(Rectangle())
         }
             .buttonStyle(DirectionalPlainStyle(onFocus: { model.libraryEpisodeFocus = episode.id }))
-            .accessibilityLabel(action + " · " + episode.display)
+            .accessibilityLabel(action + " · " + title)
             .accessibilityValue(status.watched ? "Vu" : status.seconds > 3 ? "Reprendre à " + formatTime(status.seconds) : "")
             .animation(reduceMotion || lightweight ? nil : YoruMotion.selection, value: selected)
             .highPriorityGesture(TapGesture().modifiers(.shift).onEnded {
@@ -1394,6 +1410,11 @@ struct LibraryView: View {
             .accessibilityAction(named: status.watched ? "Marquer non vu" : "Marquer vu") { model.toggleWatched(episode) }
             .contextMenu {
                 Button(selected ? "Retirer de la sélection" : "Sélectionner cet épisode") { model.toggleEpisodeSelection(episode) }
+                if hideSpoilers && !status.watched {
+                    Button(concealed ? "Révéler cet épisode" : "Masquer cet épisode") {
+                        if concealed { revealed.insert(episode.id) } else { revealed.remove(episode.id) }
+                    }
+                }
                 Button("Lire depuis le début") { model.play(episode, restart: true) }
                 Button(status.watched ? "Marquer non vu" : "Marquer vu") { model.toggleWatched(episode) }
                 Button("Chercher cette version") { if let item = model.selectedSeries { model.findDownloads(item, episode: episode) } }

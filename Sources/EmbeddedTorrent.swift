@@ -19,6 +19,7 @@ actor TorrentClient {
     private var loadErrors: [String: String] = [:]
     private var monitor: Task<Void, Never>?
     private var completed = false
+    private var newlyFinished: [URL] = []
     private var available: [AvailableDownload] = []
 
     init(storage: URL = FileManager.support.appendingPathComponent("Torrents"), isolated: Bool = false) {
@@ -199,6 +200,7 @@ actor TorrentClient {
             return url
         }
         guard !videos.isEmpty else { return }
+        newlyFinished.append(contentsOf: videos)
         available.removeAll { $0.id == job.id }
         available.insert(AvailableDownload(id: job.id, title: job.name, videos: videos, finishedAt: Date()), at: 0)
         if available.count > 24 { available.removeLast(available.count - 24) }
@@ -210,9 +212,10 @@ actor TorrentClient {
         return available
     }
 
-    func transferSnapshot() throws -> (active: [Transfer], available: [AvailableDownload], completed: Bool) {
+    func transferSnapshot() throws -> (active: [Transfer], available: [AvailableDownload], completed: Bool, videos: [URL]) {
         let active = try transfers()
-        return (active, available, takeCompletion())
+        defer { newlyFinished.removeAll() }
+        return (active, available, takeCompletion(), newlyFinished)
     }
 
     func takeCompletion() -> Bool {

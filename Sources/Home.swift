@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct HomeView: View {
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @Environment(\.miniPlaybackClearance) private var miniPlaybackClearance
     @Environment(\.yoruTheme) private var theme
     @Environment(\.yoruLabels) private var labels
@@ -26,6 +27,8 @@ struct HomeView: View {
         let resume = model.continuing
         let feature = showRecommendations && model.allowsDownloads ? model.nautiljonRecommendations.first ?? model.recommendations.first : nil
         let progress = resume.map(model.progress)
+        let concealed = hideSpoilers && resume != nil && progress?.watched != true
+        let poster = resume.flatMap { model.anime[$0.showID] }
         let title = resume?.title ?? feature?.entry.title.english ?? feature?.entry.name ?? "Ta bibliothèque"
         return GeometryReader { geometry in
             HStack {
@@ -75,8 +78,8 @@ struct HomeView: View {
             GeometryReader { geometry in
                 ZStack(alignment: .trailing) {
                     Color(red: 0.076, green: 0.092, blue: 0.083)
-                    WideArtwork(url: resume == nil ? (feature?.entry.bannerImage ?? feature?.entry.coverImage?.large) : nil,
-                                episode: resume, seconds: progress?.seconds)
+                    WideArtwork(url: resume == nil ? (feature?.entry.bannerImage ?? feature?.entry.coverImage?.large) : (poster?.bannerImage ?? poster?.coverImage?.large),
+                                episode: concealed ? nil : resume, seconds: progress?.seconds).id(concealed)
                         .frame(width: geometry.size.width * 0.78)
                         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.22)],
                                              startPoint: .leading, endPoint: .trailing))

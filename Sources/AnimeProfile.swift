@@ -11,6 +11,7 @@ struct AnimePresentation: Identifiable {
 }
 
 struct AnimeProfileView: View {
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @Environment(\.miniPlaybackClearance) private var miniPlaybackClearance
     @ObservedObject var model: Model
     let presentation: AnimePresentation
@@ -25,6 +26,14 @@ struct AnimeProfileView: View {
     @State private var retry = 0
     @State private var episodes: [ProfileEpisodes.Episode] = []
 
+    @State private var revealedTitles: Set<Int> = []
+    private var watchedNumbers: Set<Int> {
+        guard hideSpoilers, let id = entry?.id else { return [] }
+        let matches = model.series.filter { (model.state.shows[$0.id]?.aniListID ?? model.anime[$0.id]?.id) == id }
+        guard matches.count == 1, let show = matches.first,
+              Set(show.episodes.compactMap(\.season)).count <= 1 else { return [] }
+        return Set(show.episodes.compactMap { model.progress($0).watched ? $0.number : nil })
+    }
     private var entry: Anime? { loaded ?? presentation.entry }
     private var title: String { entry?.title.english ?? entry?.title.romaji ?? presentation.title }
     private var cover: URL? { entry?.coverImage?.large ?? presentation.season?.cover }
@@ -70,10 +79,20 @@ struct AnimeProfileView: View {
                 if !episodes.isEmpty {
                     VStack(alignment: .leading, spacing: 11) {
                         SectionHeading(title: "Épisodes", compact: true)
+                        let watched = watchedNumbers
                         ForEach(episodes) { episode in
                             let number = labels("Épisode \(episode.number)")
-                            Text(episode.frenchTitle.map { "\(number) · \($0)" } ?? number)
-                                .font(YoruTypography.text(17)).foregroundStyle(theme.mutedText)
+                            let hidden = hideSpoilers && !watched.contains(episode.number) && !revealedTitles.contains(episode.number)
+                            if hidden, episode.frenchTitle != nil {
+                                Button {
+                                    revealedTitles.insert(episode.number)
+                                } label: {
+                                    Label(number, systemImage: "eye.slash")
+                                }.buttonStyle(DirectionalPlainStyle()).help("Révéler le titre de cet épisode")
+                            } else {
+                                Text(episode.frenchTitle.map { "\(number) · \($0)" } ?? number)
+                                    .font(YoruTypography.text(17)).foregroundStyle(theme.mutedText)
+                            }
                         }
                     }
                 }

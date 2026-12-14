@@ -216,6 +216,8 @@ final class Player: ObservableObject {
     @Published var paused = true
     @Published var volume = 80.0
     @Published var tracks: [Track] = []
+    @Published private(set) var japaneseLine: Int?
+    @Published private(set) var japaneseDelay = 0.0
     @Published var activeSubtitle: Int?
     @Published var activeAudio: Int?
     @Published private(set) var audioOutputs = [AudioOutput.system]
@@ -285,6 +287,7 @@ final class Player: ObservableObject {
 
     func open(_ url: URL, resume: Double) {
         cancelSpeedBoost()
+        clearJapaneseLine()
         requestedPosition = resume
         ready = false
         reportedEnd = false
@@ -312,6 +315,7 @@ final class Player: ObservableObject {
     @MainActor func stop() {
         cancelSpeedBoost()
         stopPictureInPicture(restore: false)
+        clearJapaneseLine()
         command(["stop"])
         ready = false
         loaded = false
@@ -371,7 +375,38 @@ final class Player: ObservableObject {
         speedBoosted = false
     }
     func setVolume(_ value: Double) { volume = max(0, min(100, value)); set("volume", String(volume)) }
-    func subtitles(_ id: Int?) { activeSubtitle = id; set("sid", id.map(String.init) ?? "no") }
+    func clearJapaneseLine() {
+        set("secondary-sid", "no")
+        japaneseLine = nil
+    }
+
+    func showJapaneseLine(_ id: Int, delay: Double) -> Bool {
+        guard id != activeSubtitle else { return false }
+        set("secondary-sub-pos", "6")
+        set("secondary-sub-ass-override", "strip")
+        set("secondary-sid", String(id))
+        guard Int(property("secondary-sid") ?? "") == id else { return false }
+        japaneseLine = id
+        adjustJapaneseDelay(delay)
+        return true
+    }
+
+    func adjustJapaneseDelay(_ value: Double) {
+        japaneseDelay = value
+        set("secondary-sub-delay", String(value))
+    }
+
+    func dialogueText(secondary: Bool) -> String? {
+        guard loaded, secondary ? japaneseLine != nil : activeSubtitle != nil else { return nil }
+        return property(secondary ? "secondary-sub-text" : "sub-text")?
+            .trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+    }
+
+    func subtitles(_ id: Int?) {
+        clearJapaneseLine()
+        activeSubtitle = id
+        set("sid", id.map(String.init) ?? "no")
+    }
     func audio(_ id: Int) { set("aid", String(id)); activeAudio = id }
     func setDelay(_ value: Double) { delay = value; set("sub-delay", String(value)) }
 
@@ -419,6 +454,7 @@ final class Player: ObservableObject {
     }
 
     func addSubtitle(_ url: URL, language: String? = nil) {
+        clearJapaneseLine()
         if command(["sub-add", url.path, "select", language.map { $0.uppercased() } ?? "", language ?? ""]) < 0 {
             error = "Impossible de charger ces sous-titres."
         }

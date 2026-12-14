@@ -506,6 +506,7 @@ import UniformTypeIdentifiers
     }
 
     func play(_ episode: Episode, restart: Bool = false) {
+        if checkingVideo?.path == episode.url.path { filePreparation?.cancel() }
         saveProgress()
         previewTrack = nil
         japanesePreparation?.cancel()
@@ -684,6 +685,54 @@ import UniformTypeIdentifiers
             .first { $0.lastPathComponent.hasPrefix(language + "-") && SubtitleService.types.contains($0.pathExtension.lowercased()) }
     }
 
+    private var japaneseQueue: [URL] = []
+    private var queueRunning = false
+    private var checkingVideo: URL?
+    private var filePreparation: Task<Void, Never>?
+    private var prefetchDownloads: Bool {
+        UserDefaults.standard.bool(forKey: "prepareJapaneseDownloads")
+    }
+
+    private func enqueueJapanese(_ urls: [URL], after scan: Task<Void, Never>?) {
+        guard prefetchDownloads, !urls.isEmpty, !Vault.get("jimaku").isEmpty else { return }
+        var seen = Set(japaneseQueue)
+        for url in urls where url != checkingVideo && seen.insert(url).inserted {
+            japaneseQueue.append(url)
+        }
+        guard !queueRunning else { return }
+        queueRunning = true
+        Task {
+            defer { queueRunning = false; japaneseQueue.removeAll() }
+            await scan?.value
+            while prefetchDownloads, !japaneseQueue.isEmpty {
+                let url = japaneseQueue.removeFirst()
+                checkingVideo = url
+                let work = Task { await self.prepareDownload(url) }
+                filePreparation = work
+                await work.value
+                checkingVideo = nil
+                filePreparation = nil
+                if !japaneseQueue.isEmpty { try? await Task.sleep(nanoseconds: 2_000_000_000) }
+            }
+        }
+    }
+
+    private func prepareDownload(_ url: URL) async {
+        guard !Task.isCancelled, prefetchDownloads, current?.url != url,
+              let episode = series.lazy.flatMap({ $0.episodes }).first(where: { $0.url.path == url.path }),
+              (episode.number ?? 0) > 0, (episode.season ?? 1) > 0,
+              localSubtitle("ja", for: episode) == nil else { return }
+        let version = SubtitleService.version(episode)
+        guard await Task.detached(priority: .utility, operation: { DialogueProbe.needsJapanese(url) }).value,
+              !Task.isCancelled, prefetchDownloads, current?.url != url else { return }
+        do {
+            guard let match = try await animeFor(episode), !Task.isCancelled, prefetchDownloads,
+                  current?.url != url, localSubtitle("ja", for: episode) == nil,
+                  SubtitleService.version(episode) == version else { return }
+            _ = try await SubtitleService.prepareJapanese(episode, anime: match, background: true)
+        } catch { /* Playback and manual searches remain independent. */ }
+    }
+
     private func prepareJapaneseIfNeeded(_ episode: Episode) {
         guard requestedSubtitle == "fr", activeLanguage == "fr", languageTrack("ja") == nil else { return }
         if let url = localSubtitle("ja", for: episode) {
@@ -801,7 +850,47 @@ import UniformTypeIdentifiers
         player.tracks.first { $0.kind == "sub" && $0.id == player.activeSubtitle }?.shortLanguage
     }
 
+    private func dialogueTrack(_ language: String) -> Track? {
+        let options = player.tracks.filter {
+            $0.kind == "sub" && $0.shortLanguage == language &&
+            $0.title.match(#"(?i)signs|songs|panneaux|forced|forc[eé]|commentary|karaoke"#) == nil
+        }
+        return options.first { $0.id == player.activeSubtitle } ?? options.first
+    }
+
+    var hasDialoguePair: Bool { dialogueTrack("fr") != nil && dialogueTrack("ja") != nil }
+
+    func toggleDialoguePair() {
+        endSubtitlePreview()
+        if player.japaneseLine != nil { player.clearJapaneseLine(); return }
+        guard let current, let fr = dialogueTrack("fr"), let ja = dialogueTrack("ja") else { return }
+        subtitleTask?.cancel()
+        workingSubtitles = false
+        if player.activeSubtitle != fr.id { chooseTrack(fr) }
+        let key = SubtitleService.version(current) + "|piste-\(ja.id)"
+        subtitleStatus = player.showJapaneseLine(ja.id, delay: state.subtitleDelays[key] ?? 0)
+            ? "" : "La deuxième piste n’a pas pu être affichée."
+    }
+
+    func changeJapaneseDelay(_ value: Double) {
+        guard let current, let id = player.japaneseLine else { return }
+        player.adjustJapaneseDelay(value)
+        state.subtitleDelays[SubtitleService.version(current) + "|piste-\(id)"] = value
+        persist()
+    }
+
+    func copyDialogue(secondary: Bool) {
+        guard let text = player.dialogueText(secondary: secondary) else {
+            subtitleStatus = "Aucun texte à copier à cet instant."
+            return
+        }
+        NSPasteboard.general.clearContents()
+        subtitleStatus = NSPasteboard.general.setString(text, forType: .string)
+            ? "Réplique copiée." : "Copie impossible."
+    }
+
     func beginSubtitlePreview() {
+        guard player.japaneseLine == nil else { return }
         guard previewTrack == nil, let current, let original = player.activeSubtitle,
               let language = SubtitleSwitch.preview(activeLanguage),
               let other = languageTrack(language) else { return }
@@ -829,6 +918,7 @@ import UniformTypeIdentifiers
         guard let current else { return }
         endSubtitlePreview()
         if language == "ja" { japanesePreparation?.cancel() }
+        player.clearJapaneseLine()
         requestedSubtitle = language
         if remember { updateShow(current.showID) { $0.subtitle = language } }
         subtitleTask?.cancel()
@@ -1466,7 +1556,8 @@ import UniformTypeIdentifiers
             let downloading = Set(transfers.filter { !$0.finished && !$0.content_path.isEmpty }.map(\.content_path))
             let needsRefresh = downloading != activeTransferPaths || snapshot.completed
             activeTransferPaths = downloading
-            if needsRefresh { refresh() }
+            let scan = needsRefresh ? refresh() : nil
+            enqueueJapanese(snapshot.videos, after: scan)
         } catch { transferStatus = error.localizedDescription }
     }
 

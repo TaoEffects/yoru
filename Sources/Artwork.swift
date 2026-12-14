@@ -160,6 +160,7 @@ struct CoverArt: View {
 }
 
 struct AnimeCover: View {
+    @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     let title: String
     var id: Int?
     var url: URL?
@@ -171,23 +172,39 @@ struct AnimeCover: View {
     var body: some View {
         ZStack {
             CoverArt(url: url ?? resolved, width: width, height: height)
-            if let fallback, url == nil, resolved == nil {
+            if !hideSpoilers, let fallback, url == nil, resolved == nil {
                 Image(nsImage: fallback).resizable().scaledToFill()
                     .frame(width: width, height: height).clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 9)).transition(.opacity)
             }
-        }.task(id: title + String(id ?? 0)) {
+        }.task(id: title + String(id ?? 0) + String(hideSpoilers)) {
                 resolved = nil
                 fallback = nil
                 guard url == nil else { return }
                 let match = await ArtworkCatalog.shared.match(title, id: id)
                 guard !Task.isCancelled else { return }
                 resolved = match?.coverImage?.large
-                if resolved == nil, let preview {
+                if !hideSpoilers, resolved == nil, let preview {
                     let image = await FrameImage.image(preview)
                     if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { fallback = image } }
                 }
             }
+    }
+}
+
+struct ProtectedStill: View {
+    @Environment(\.colorScheme) private var scheme
+    let episode: Episode
+    let hidden: Bool
+    let width: CGFloat
+    let height: CGFloat
+    var body: some View {
+        if hidden {
+            YoruMark(dark: scheme == .dark).frame(width: min(height * 0.62, 42), height: min(height * 0.62, 42))
+                .opacity(0.65).frame(width: width, height: height).accessibilityHidden(true)
+        } else {
+            EpisodeStill(episode: episode, width: width, height: height)
+        }
     }
 }
 
