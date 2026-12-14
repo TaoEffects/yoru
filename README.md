@@ -1,4 +1,8 @@
+<img src="docs/brand/Yoru-04-icon.png" alt="Logo de Yoru, un chat endormi dans un croissant de lune rose" width="104" />
+
 # Yoru
+
+Le logo **04** représente un chat endormi dans un croissant de lune, sous une étoile. Le symbole compact est dessiné directement dans la barre de navigation pour rester lisible en mode clair et sombre. [Icône vectorielle](docs/brand/Yoru-04-app.svg) · [Logo avec le nom Yoru](docs/brand/Yoru-04-wordmark-light.svg)
 
 Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notamment les fichiers MKV, MP4 et WebM, reprend au dernier passage regardé et regroupe les épisodes par saison.
 

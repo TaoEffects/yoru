@@ -1,6 +1,10 @@
+<img src="../docs/brand/Yoru-04-icon.png" width="96" alt="Chat endormi dans un croissant de lune" />
+
 # Yoru pour iPad · 1.5.3 bêta 9
 
-Lecteur vidéo avec bibliothèque par série et saison, téléchargements BitTorrent sélectifs et reprise de lecture. Cible iPad ARM64 sous iPadOS 15 ou ultérieur. Testé sur iPad Air 2 sous iPadOS 15.8.5. Les performances du décodage logiciel, en particulier en AV1, dépendent du modèle et du fichier.
+Le [logo de Yoru](../docs/brand/Yoru-04-app.svg) reprend le chat endormi dans la lune. La barre en dessine une version compacte en SwiftUI.
+
+Lecteur vidéo avec bibliothèque par série et saison, téléchargements BitTorrent sélectifs et reprise de lecture. Cible iPad ARM64 sous iPadOS 15 ou ultérieur. Les versions précédentes ont été testées sur iPad Air 2 sous iPadOS 15.8.5. Le rendu de la barre de cette bêta reste à confirmer sur appareil. Les performances du décodage logiciel, en particulier en AV1, dépendent du modèle et du fichier.
 
 ## Compiler sur Mac
 
