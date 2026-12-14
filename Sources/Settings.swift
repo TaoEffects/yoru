@@ -8,7 +8,8 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("preferredSubtitle") private var preferred = "fr"
-    @AppStorage("theme") private var theme: YoruTheme = InterfaceDefaults.theme
+    private var skin = MiaPreferences()
+    private var theme: YoruTheme { skin.theme }
     @AppStorage("lightweight") private var lightweight = false
     @AppStorage(YoruUsageMode.preferenceKey) private var usagePreference = ""
     @AppStorage("lowercaseInterface") private var lowercaseInterface = InterfaceDefaults.lowercase
@@ -106,7 +107,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     Text(labels(section.rawValue))
-                        .font(YoruTypography.display(38))
+                        .font(theme.heading(38))
                         .accessibilityAddTraits(.isHeader)
 
                     switch section {
@@ -127,7 +128,8 @@ struct SettingsView: View {
         }
         .frame(width: 790, height: 590)
         .background {
-            if theme.secondaryGlow != nil { ArtBackdrop() }
+            if theme.isMia { MiaPaper() }
+            else if theme.secondaryGlow != nil { ArtBackdrop() }
             else { theme.background }
         }
         .foregroundStyle(theme.primary)
@@ -140,7 +142,7 @@ struct SettingsView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 17) {
             Text(labels("Réglages"))
-                .font(YoruTypography.display(31))
+                .font(theme.heading(31))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 10)
 
@@ -211,14 +213,18 @@ struct SettingsView: View {
                               choices: YoruUsageMode.allCases.map { ($0.rawValue, $0.title) })
                 Text(L.tr(usage.detail)).font(YoruTypography.text(16)).foregroundStyle(theme.mutedText)
             }
-            SettingsGroup(title: labels("Thème")) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 106), spacing: 10)], spacing: 10) {
-                    ForEach(YoruTheme.allCases) { item in
-                        themePreview(item)
+            SettingsGroup(title: labels("Style de Yoru")) {
+                MiaSkinChooser(enabled: skin.$enabled, appearance: skin.$appearance, palette: skin.$palette)
+            }
+            if !skin.enabled {
+                SettingsGroup(title: labels("Thème")) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 106), spacing: 10)], spacing: 10) {
+                        ForEach(YoruTheme.classicThemes) { item in
+                            themePreview(item)
+                        }
                     }
                 }
             }
-
             SettingsGroup(title: labels("Interface")) {
                 settingToggle("Fonds floutés", isOn: $showArtworkBlur)
                 settingToggle("Anti-spoiler · masquer les titres et images des épisodes non vus", isOn: $hideSpoilers)
@@ -229,7 +235,7 @@ struct SettingsView: View {
     }
 
     private func themePreview(_ item: YoruTheme) -> some View {
-        Button { theme = item } label: {
+        Button { skin.classic = item } label: {
             VStack(alignment: .leading, spacing: 7) {
                 ZStack(alignment: .bottomLeading) {
                     RoundedRectangle(cornerRadius: 8)

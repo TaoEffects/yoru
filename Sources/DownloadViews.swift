@@ -138,7 +138,7 @@ struct DownloadView: View {
         let seasons = group.id.seasons
         let label = seasons.isEmpty ? "Saison non précisée" : seasons.count == 1 ? "Saison \(seasons[0])"
             : "Saisons " + seasons.map(String.init).joined(separator: ", ")
-        let title = Text(group.title).font(YoruTypography.display(inPlayer ? 23 : 28)).lineLimit(2)
+        let title = Text(group.title).font(theme.heading(inPlayer ? 23 : 28)).lineLimit(2)
         let season = Text(labels(label)).font(YoruTypography.text(15, strong: true)).foregroundStyle(theme.accent)
         let headingLayout = inPlayer ? AnyLayout(VStackLayout(alignment: .leading, spacing: 3))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
@@ -259,7 +259,7 @@ struct DownloadView: View {
     private func resultDetails(_ row: TorrentResult, heading: String, details: String, episode: Bool) -> some View {
         HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(heading.nonEmpty ?? row.title).font(YoruTypography.display(inPlayer ? 19 : 23)).lineLimit(2)
+                    Text(heading.nonEmpty ?? row.title).font(theme.heading(inPlayer ? 19 : 23)).lineLimit(2)
                     let subtitle = episode ? [] : [labels(details)]
                     let audio = row.french ? "FR" : row.title.match(#"(?i)\bdual[-. _]audio\b"#) != nil ? labels("Double audio") : ""
                     Text((subtitle + [row.group, audio]).filter { !$0.isEmpty }.joined(separator: " · "))
@@ -381,7 +381,7 @@ struct DownloadView: View {
             Button { model.inspected = nil; model.downloadMessage = "" } label: { Label("Retour", systemImage: "chevron.left") }
                 .buttonStyle(ControlStyle()).disabled(model.addingTorrent)
             Text(entry.artworkTitle.nonEmpty ?? entry.title)
-                .font(YoruTypography.display(inPlayer ? 30 : 39))
+                .font(theme.heading(inPlayer ? 30 : 39))
                 .lineLimit(2).accessibilityAddTraits(.isHeader)
                 .help(entry.title)
             if !entry.torrent.isFileURL {
@@ -434,7 +434,7 @@ struct DownloadView: View {
 
     private func section(_ title: String, count: Int) -> some View {
         HStack {
-            Text(labels(title)).font(YoruTypography.display(inPlayer ? 19 : 23))
+            Text(labels(title)).font(theme.heading(inPlayer ? 19 : 23))
             Text(String(count)).font(.caption.weight(.medium)).foregroundStyle(theme.mutedText).monospacedDigit()
         }.padding(.top, 4)
     }

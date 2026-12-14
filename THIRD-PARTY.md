@@ -12,5 +12,7 @@ This software is based in part on the work of the FreeType Team. [FreeType 2.13.
 
 ## BitTorrent et polices
 
+- [Newsreader](https://github.com/productiontype/Newsreader) est distribuée sous la [SIL Open Font License 1.1](Resources/Fonts/Newsreader-OFL.txt).
+
 - [libtorrent 2.0.11](https://github.com/arvidn/libtorrent/tree/v2.0.11), [Boost 1.88.0](https://www.boost.org/releases/1.88.0/) et [OpenSSL 3.5.4](https://github.com/openssl/openssl/tree/openssl-3.5.4) sont utilisés par le moteur BitTorrent. Leurs notices sont dans `Contents/Resources/Licences`.
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) et [Instrument Serif](https://github.com/Instrument/instrument-serif) sont distribuées sous la SIL Open Font License. Leurs notices sont dans `Resources/Fonts`.

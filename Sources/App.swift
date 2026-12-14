@@ -27,9 +27,15 @@ struct Glass: ViewModifier {
 
 struct VideoGlass: ViewModifier {
     let radius: CGFloat
+    @Environment(\.yoruTheme) private var theme
 
     func body(content: Content) -> some View {
-        content.modifier(Glass(radius: radius, tint: .black.opacity(0.54), fallback: .black.opacity(0.73)))
+        if theme.isMia {
+            content.modifier(Glass(radius: radius, tint: Color(paper: 0x261E2E).opacity(0.72), fallback: Color(paper: 0x1C181E).opacity(0.92)))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.bloom.opacity(0.19)).allowsHitTesting(false))
+        } else {
+            content.modifier(Glass(radius: radius, tint: .black.opacity(0.54), fallback: .black.opacity(0.73)))
+        }
     }
 }
 
@@ -243,7 +249,9 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @AppStorage("lightweight") private var lightweight = false
-    @AppStorage("theme") private var theme: YoruTheme = InterfaceDefaults.theme
+    private var skin = MiaPreferences()
+    private var theme: YoruTheme { skin.theme }
+    @AppStorage("miaCollapsed") private var collapsed = false
     @AppStorage("lowercaseInterface") private var lowercaseInterface = InterfaceDefaults.lowercase
     @AppStorage("fitPlaybackOnFirstOpen") private var fitPlaybackOnFirstOpen = true
     @AppStorage("inlinePlayerNavigation") private var inlinePlayerNavigation = InterfaceDefaults.inlinePlayerNavigation
@@ -331,6 +339,15 @@ struct RootView: View {
     }
 
     private var layout: some View {
+        GeometryReader { geo in pages(width: geo.size.width) }
+    }
+
+    private func pages(width: CGFloat) -> some View {
+        let mia = skin.enabled
+        let tabs = usage?.tabs ?? []
+        let forced = width < 1050
+        let narrow = forced || collapsed
+        let rail: CGFloat = narrow ? 84 : 249
         let inPlayer = model.tab == .player
         let showMini = !inPlayer && model.current != nil && browsePlayback == .bubble && !pictureInPictureActive
         let visibleWithControls = playbackControls || !hidePlayerNavigationWithControls
@@ -338,8 +355,8 @@ struct RootView: View {
         let titlebar = fullscreen ? 0 : max(topInset, 32)
         let inlineNavigation = inPlayer && !fullscreen && inlinePlayerNavigation
         let headerOffset = inlineNavigation ? 0 : titlebar
-        let headerHeight: CGFloat = inlineNavigation ? 44 : navigationHeight
-        let navigationClearance = headerOffset + headerHeight
+        let headerHeight: CGFloat = (inlineNavigation || mia) ? 44 : navigationHeight
+        let navigationClearance = mia && !inPlayer ? titlebar : headerOffset + headerHeight
         let showPage = reduceMotion || lightweight || inPlayer ? AnyTransition.identity : YoruMotion.page
         return ZStack(alignment: .top) {
             Group {
@@ -350,7 +367,9 @@ struct RootView: View {
                         .accessibilityHidden(model.presentedAnime != nil)
                 } else if model.presentedAnime == nil {
                     switch model.tab {
-                    case .home: HomeView(model: model, navigationClearance: navigationClearance)
+                    case .home:
+                        if mia { MiaHome(model: model, clearance: navigationClearance, online: tabs.contains(.downloads)) }
+                        else { HomeView(model: model, navigationClearance: navigationClearance) }
                     case .library:
                         LibraryView(model: model, backdrop: $libraryBackdrop, navigationClearance: navigationClearance)
                     case .player:
@@ -366,6 +385,7 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.leading, mia && !inPlayer ? rail : 0)
             .transition(showPage)
         }
         .animation(reduceMotion || lightweight || inPlayer ? nil : YoruMotion.pageChange, value: model.tab)
@@ -373,11 +393,11 @@ struct RootView: View {
         .animation(reduceMotion || lightweight ? nil : YoruMotion.pageChange, value: model.watchlistOpen)
         .overlay(alignment: .top) {
             ZStack(alignment: .top) {
-                if !inPlayer {
+                if !inPlayer && !mia {
                     menuEdgeFade(height: navigationClearance + 38)
                 }
-                if showsNavigation {
-                    header(compact: inlineNavigation)
+                if showsNavigation && (!mia || inPlayer) {
+                    header(compact: inlineNavigation || mia)
                         .frame(height: headerHeight)
                         .padding(.top, headerOffset)
                         .transition(reduceMotion || lightweight ? .identity : .offset(y: -6).combined(with: .opacity))
@@ -398,13 +418,21 @@ struct RootView: View {
             }.frame(width: 0, height: 0)
         }
         .background {
-            switch model.tab {
+            if mia && !inPlayer { MiaPaper() }
+            else { switch model.tab {
             case .home:
                 if theme.secondaryGlow != nil { ArtBackdrop() }
                 else { theme.background }
             case .library: ArtBackdrop(url: libraryBackdrop)
             case .player: ink
             case .downloads: ArtBackdrop()
+            } }
+        }
+        .overlay(alignment: .leading) {
+            if mia && !inPlayer {
+                MiaRail(model: model, tabs: tabs, narrow: narrow, forced: forced, collapsed: $collapsed)
+                    .padding(.leading, 13).padding(.bottom, 13).padding(.top, titlebar + 3)
+                    .transition(.opacity)
             }
         }
         .background {
@@ -416,9 +444,9 @@ struct RootView: View {
         .font(YoruTypography.text(15))
         .foregroundStyle(model.tab == .player ? Color.white : theme.primary)
         .environment(\.miniPlaybackClearance, showMini ? (model.quickDownloadStatus.isEmpty ? 61 : 106) : 0)
-        .environment(\.yoruTheme, theme)
+        .environment(\.yoruTheme, inPlayer && mia ? theme.miaPlayer : theme)
         .environment(\.yoruLabels, labels)
-        .preferredColorScheme(model.tab == .player ? .dark : theme.colorScheme)
+        .preferredColorScheme(skin.enabled && skin.appearance == "system" ? nil : (model.tab == .player ? .dark : theme.colorScheme))
         .overlay {
             if dropTarget { RoundedRectangle(cornerRadius: 16).strokeBorder(mint, lineWidth: 3).padding(8).allowsHitTesting(false) }
         }
@@ -586,7 +614,7 @@ struct RootView: View {
 
     private func header(compact: Bool) -> some View {
         let player = model.tab == .player
-        let tint = player ? YoruTheme.nuit.accent : theme.accent
+        let tint = player ? (skin.enabled ? theme.miaPlayer.accent : YoruTheme.nuit.accent) : theme.accent
         let primary = player ? Color.white : theme.primary
         let secondary = player ? Color.white.opacity(0.62) : theme.primary.opacity(0.80)
 
@@ -597,7 +625,7 @@ struct RootView: View {
                     YoruMark(dark: player || theme.colorScheme == .dark)
                         .frame(width: compact ? 24 : 30, height: compact ? 24 : 30)
                         .accessibilityHidden(true)
-                    Text("Yoru").font(YoruTypography.display(compact ? 26 : 31, italic: true)).foregroundStyle(primary).offset(y: -1)
+                    Text(skin.enabled ? "yoru." : "Yoru").font(skin.enabled ? MiaType.serif(25) : YoruTypography.display(compact ? 26 : 31, italic: true)).foregroundStyle(primary).offset(y: -1)
                 }.accessibilityElement(children: .combine)
                 Spacer()
                 Button { model.settings = true } label: {
@@ -664,7 +692,8 @@ struct RootView: View {
             }
         }
         .padding(.horizontal, 13).padding(.vertical, compact ? 3 : 5)
-        .padding(.leading, compact ? 72 : 0)
+        .padding(.leading, compact && (!skin.enabled || inlinePlayerNavigation) ? 72 : 0)
+        .frame(maxWidth: skin.enabled ? 924 : .infinity)
     }
 
     private func navigate(_ input: NavigationInput, in window: NSWindow?) -> Bool {
@@ -924,6 +953,8 @@ struct RootView: View {
 }
 
 struct LibraryView: View {
+    @AppStorage("miaEpisodeList") private var listPreference = true
+    private var useList: Bool { theme.isMia && listPreference }
     @AppStorage("hideEpisodeSpoilers") private var hideSpoilers = false
     @Environment(\.miniPlaybackClearance) private var miniPlaybackClearance
     @ObservedObject var model: Model
@@ -962,7 +993,7 @@ struct LibraryView: View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 7) {
-                    Text(labels("Bibliothèque")).font(YoruTypography.display(27))
+                    Text(labels("Bibliothèque")).font(theme.heading(27))
                         .accessibilityAddTraits(.isHeader).lineLimit(1).minimumScaleFactor(0.88)
                     Spacer()
                     Button { plannedTitle = ""; planSheet = true } label: { Image(systemName: "plus") }
@@ -1036,6 +1067,13 @@ struct LibraryView: View {
                             }
                             HStack(spacing: 12) {
                                 seasons(show)
+                                if theme.isMia {
+                                    Button { listPreference.toggle() } label: {
+                                        Image(systemName: useList ? "square.grid.2x2" : "list.bullet")
+                                    }.buttonStyle(ControlStyle(horizontalPadding: 10))
+                                    .help(useList ? "Afficher la grille" : "Afficher la liste")
+                                    .accessibilityLabel(useList ? "Afficher la grille" : "Afficher la liste")
+                                }
                                 Spacer(minLength: 0)
                                 if !model.seasonEpisodes.isEmpty {
                                     Button {
@@ -1109,7 +1147,7 @@ struct LibraryView: View {
     private var motion: Animation? { reduceMotion || lightweight ? nil : YoruMotion.reveal }
 
     private var episodeCards: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 13)], spacing: 13) {
+        LazyVGrid(columns: useList ? [GridItem(.flexible())] : [GridItem(.adaptive(minimum: 200), spacing: 13)], spacing: useList ? 6 : 13) {
             ForEach(model.seasonEpisodes) { episode in
                 row(episode).background {
                     GeometryReader { geometry in
@@ -1242,7 +1280,7 @@ struct LibraryView: View {
                        preview: episodes.first, width: 83, height: 122)
             VStack(alignment: .leading, spacing: 10) {
                 Text(show.title)
-                    .font(YoruTypography.display(48))
+                    .font(theme.heading(48))
                     .textSelection(.enabled).lineLimit(3).minimumScaleFactor(0.75)
                     .accessibilityAddTraits(.isHeader)
                     .help(show.title)
@@ -1272,18 +1310,18 @@ struct LibraryView: View {
         .padding(18).frame(maxWidth: .infinity, minHeight: 169, alignment: .leading)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
-        .environment(\.yoruTheme, .nuit)
+        .environment(\.yoruTheme, theme.isMia ? theme.miaPlayer : .nuit)
         .background {
             GeometryReader { geometry in
                 ZStack(alignment: .trailing) {
-                    Color(red: 0.087, green: 0.105, blue: 0.092)
+                    theme.isMia ? Color(paper: 0x221E1A) : Color(red: 0.087, green: 0.105, blue: 0.092)
                     WideArtwork(url: backdrop)
                         .frame(width: geometry.size.width * 0.66)
                         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.24)],
                                              startPoint: .leading, endPoint: .trailing))
                     LinearGradient(colors: [
-                        Color(red: 0.063, green: 0.078, blue: 0.068),
-                        Color(red: 0.063, green: 0.078, blue: 0.068).opacity(0.86),
+                        (theme.isMia ? Color(paper: 0x221E1A) : Color(red: 0.063, green: 0.078, blue: 0.068)),
+                        (theme.isMia ? Color(paper: 0x221E1A) : Color(red: 0.063, green: 0.078, blue: 0.068)).opacity(0.86),
                         .black.opacity(0.51)
                     ], startPoint: .leading, endPoint: .trailing)
                 }
@@ -1348,48 +1386,54 @@ struct LibraryView: View {
         let selecting = !model.episodeSelection.isEmpty
         let action = selecting ? (selected ? "Retirer de la sélection" : "Sélectionner") : "Lire"
         return Button { chooseEpisodeCard(episode) } label: {
-            VStack(spacing: 0) {
-                Rectangle().fill(theme.card)
-                    .aspectRatio(2.18, contentMode: .fit)
-                    .overlay {
-                        GeometryReader { geometry in
-                            ProtectedStill(episode: episode, hidden: concealed, width: geometry.size.width, height: geometry.size.height)
-                        }
+            Group {
+                if useList {
+                    MiaEpisodeLine(episode: episode, title: title, concealed: concealed, status: status, selected: selected)
+                } else {
+                    VStack(spacing: 0) {
+                        Rectangle().fill(theme.card)
+                            .aspectRatio(2.18, contentMode: .fit)
+                            .overlay {
+                                GeometryReader { geometry in
+                                    ProtectedStill(episode: episode, hidden: concealed, width: geometry.size.width, height: geometry.size.height)
+                                }
+                            }
+                            .overlay(alignment: .bottomLeading) {
+                                if status.seconds > 3 && !status.watched {
+                                    ProgressLine(fraction: status.fraction, tint: theme.isMia ? theme.miaPlayer.accent : YoruTheme.nuit.accent, track: .black.opacity(0.40))
+                                }
+                            }
+                            .overlay(alignment: .center) {
+                                if focused && !selecting {
+                                    Image(systemName: "play.fill").font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 34, height: 34)
+                                        .background(.black.opacity(0.6), in: Circle())
+                                }
+                            }
+                            .clipped()
+                            .overlay(alignment: .topTrailing) {
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 24, weight: .semibold)).foregroundStyle(.black, theme.accent)
+                                        .padding(9).transition(.scale(scale: 0.82).combined(with: .opacity))
+                                }
+                            }
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(title).font(YoruTypography.text(17, strong: true)).lineLimit(2)
+                                if status.seconds > 3 && !status.watched {
+                                    Text("Reprendre à " + formatTime(status.seconds))
+                                        .font(YoruTypography.text(13).monospacedDigit()).foregroundStyle(theme.mutedText)
+                                }
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            if status.watched {
+                                Label(labels("Vu"), systemImage: "checkmark")
+                                    .font(YoruTypography.text(13, strong: true)).foregroundStyle(theme.accent)
+                            }
+                        }.padding(.horizontal, 10).padding(.vertical, 9).frame(minHeight: 38)
                     }
-                    .overlay(alignment: .bottomLeading) {
-                        if status.seconds > 3 && !status.watched {
-                            ProgressLine(fraction: status.fraction, tint: YoruTheme.nuit.accent, track: .black.opacity(0.40))
-                        }
-                    }
-                    .overlay(alignment: .center) {
-                        if focused && !selecting {
-                            Image(systemName: "play.fill").font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 34, height: 34)
-                                .background(.black.opacity(0.6), in: Circle())
-                        }
-                    }
-                    .clipped()
-                    .overlay(alignment: .topTrailing) {
-                        if selected {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.system(size: 24, weight: .semibold)).foregroundStyle(.black, theme.accent)
-                                .padding(9).transition(.scale(scale: 0.82).combined(with: .opacity))
-                        }
-                    }
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(title).font(YoruTypography.text(17, strong: true)).lineLimit(2)
-                        if status.seconds > 3 && !status.watched {
-                            Text("Reprendre à " + formatTime(status.seconds))
-                                .font(YoruTypography.text(13).monospacedDigit()).foregroundStyle(theme.mutedText)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                    if status.watched {
-                        Label(labels("Vu"), systemImage: "checkmark")
-                            .font(YoruTypography.text(13, strong: true)).foregroundStyle(theme.accent)
-                    }
-                }.padding(.horizontal, 10).padding(.vertical, 9).frame(minHeight: 38)
+                }
             }
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .modifier(HoverCard())

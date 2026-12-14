@@ -81,7 +81,7 @@ struct MiniPlaybackView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(episode.title).font(YoruTypography.text(15, strong: true)).lineLimit(1)
+                    Text(episode.title).font(theme.isMia ? MiaType.serif(18) : YoruTypography.text(15, strong: true)).lineLimit(1)
                     if episode.number != nil {
                         Text(labels(episode.display)).font(YoruTypography.text(13)).foregroundStyle(theme.mutedText).lineLimit(1)
                     }

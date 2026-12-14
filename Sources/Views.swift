@@ -34,7 +34,8 @@ struct Stage: View {
     @AppStorage("autoAdvanceAtEnding") private var autoAdvanceAtEnding = true
     @AppStorage("englishInSubtitleCycle") private var englishInSubtitleCycle = false
     @AppStorage("introBehavior") private var introBehavior: IntroBehavior = .adaptive
-    private let playlistWidth: CGFloat = 232
+    @Environment(\.yoruTheme) private var skinTheme
+    private var playlistWidth: CGFloat { skinTheme.isMia ? 250 : 232 }
 
     private struct FooterHeight: PreferenceKey {
         static let defaultValue: CGFloat = 0
@@ -100,13 +101,15 @@ struct Stage: View {
                                         HStack(spacing: 8) {
                                             Image(systemName: "arrow.down.circle.fill")
                                             Text(transfer.label).lineLimit(1)
-                                            ProgressView(value: transfer.fraction).frame(width: 70).tint(mint)
+                                            ProgressView(value: transfer.fraction).frame(width: 70).tint(skinTheme.isMia ? skinTheme.accent : mint)
                                             Text(transfer.fraction.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit()
                                         }.font(.caption.weight(.semibold)).padding(8)
                                             .background(.black.opacity(0.68), in: Capsule())
                                     }.buttonStyle(DirectionalPlainStyle()).help("Voir les transferts")
                                 }
                                 controlsBar(compact: compactControls)
+                                    .frame(maxWidth: skinTheme.isMia ? 990 : .infinity)
+                                    .frame(maxWidth: .infinity)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -116,14 +119,15 @@ struct Stage: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 20).padding(.top, 18 + navigationClearance).padding(.bottom, 6)
+                    .padding(.horizontal, 20).padding(.top, 18 + navigationClearance).padding(.bottom, skinTheme.isMia ? 18 : 6)
                     .opacity(model.playerDownloadsOpen ? 0 : 1)
                     .allowsHitTesting(!model.playerDownloadsOpen)
                     .accessibilityHidden(model.playerDownloadsOpen)
                 } else {
                     VStack(spacing: 14) {
-                        Image(systemName: "play.rectangle").font(.system(size: 58, weight: .thin)).foregroundStyle(mint)
-                        Text(labels("Glisse une vidéo ici")).font(YoruTypography.display(28))
+                        if skinTheme.isMia { YoruMark(dark: true).frame(width: 80, height: 80) }
+                        else { Image(systemName: "play.rectangle").font(.system(size: 58, weight: .thin)).foregroundStyle(mint) }
+                        Text(labels("Glisse une vidéo ici")).font(skinTheme.heading(28))
                         Button(labels("Ouvrir une vidéo…")) { model.chooseVideos() }.buttonStyle(ControlStyle(accent: true))
                         if model.allowsDownloads {
                             Button(labels("Téléchargements")) { model.openPlayerDownloads() }.buttonStyle(ControlStyle())
@@ -327,7 +331,7 @@ struct Stage: View {
                     .buttonStyle(DirectionalPlainStyle(radius: 8))
                     .accessibilityLabel(labels(player.volume == 0 ? "Réactiver le son" : "Couper le son"))
                     Slider(value: Binding(get: { player.volume }, set: player.setVolume), in: 0...100)
-                        .frame(maxWidth: compact ? 60 : 85).tint(mint).accessibilityLabel("Volume")
+                        .frame(maxWidth: compact ? 60 : 85).tint(skinTheme.isMia ? skinTheme.accent : mint).accessibilityLabel("Volume")
                         .directionalValue { player.setVolume(player.volume + 5 * $0) }
                     if showAudioOutputButton && !compact {
                         AudioOutputControl(player: player, showingChoices: $audioOutputPanel, iconOnly: true)
@@ -353,7 +357,7 @@ struct Stage: View {
                             .frame(width: compact ? 53 : 64, height: compact ? 40 : 48)
                             .foregroundStyle(.white)
                             .contentShape(Capsule())
-                            .modifier(Glass(radius: 100, tint: mint.opacity(0.36), interactive: true,
+                            .modifier(Glass(radius: 100, tint: (skinTheme.isMia ? skinTheme.bloom : mint).opacity(0.36), interactive: true,
                                             fallback: Color(red: 0.12, green: 0.35, blue: 0.29)))
                     }.buttonStyle(DirectionalPlainStyle(radius: 100, priority: 3))
                         .help("Lecture / pause · Espace\nMaintenir Espace pour lire à ×2")
@@ -557,6 +561,7 @@ struct Stage: View {
 }
 
 private struct PlaybackTitle: View {
+    @Environment(\.yoruTheme) private var theme
     let episode: Episode
     let model: Model
     let style: PlayerTitleStyle
@@ -565,7 +570,7 @@ private struct PlaybackTitle: View {
     var body: some View {
         let japanese = style == .japanese ? native : nil
         Text(japanese ?? episode.title)
-            .font(japanese == nil ? YoruTypography.display(32, italic: true) : .system(size: 25, weight: .medium, design: .serif))
+            .font(theme.isMia ? MiaType.serif(28) : japanese == nil ? YoruTypography.display(32, italic: true) : .system(size: 25, weight: .medium, design: .serif))
             .lineLimit(2).minimumScaleFactor(0.75)
             .help(japanese ?? episode.title)
             .task(id: style) {

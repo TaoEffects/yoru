@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct PlaybackTimeline: View {
+    @Environment(\.yoruTheme) private var theme
     @ObservedObject var player: Player
     let episode: Episode?
     @Binding var seekValue: Double?
@@ -30,7 +31,7 @@ struct PlaybackTimeline: View {
                         if duration > 0 {
                             let played = position / duration * track
                             if played > 0 {
-                                Capsule().fill(mint)
+                                Capsule().fill(theme.isMia ? theme.accent : mint)
                                     .frame(width: played, height: trackHeight)
                                     .position(x: inset + played / 2, y: center)
                             }

@@ -155,7 +155,7 @@ struct SectionHeading: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 11) {
-            Text(labels(title)).font(YoruTypography.display(compact ? 27 : 36))
+            Text(labels(title)).font(theme.heading(compact ? 27 : 36))
                 .accessibilityAddTraits(.isHeader)
             if let count {
                 Text(count.formatted()).font(.caption.monospacedDigit()).foregroundStyle(theme.mutedText)

@@ -8,11 +8,17 @@ Un lecteur vidéo et une bibliothèque d’animés pour macOS. Yoru lit notammen
 
 ## Télécharger
 
-[Télécharger la dernière version publiée](https://github.com/TaoEffects/yoru/releases/latest) pour Mac Intel ou Apple Silicon sous macOS Ventura 13 ou ultérieur. La version 1.3.1 du DMG porte encore le nom « Yoru Public ». Dans cette branche, la version 1.3.3 s’appelle **Yoru**.
+[Télécharger la dernière version publiée](https://github.com/TaoEffects/yoru/releases/latest) pour Mac Intel ou Apple Silicon sous macOS Ventura 13 ou ultérieur. La version 1.3.1 du DMG porte encore le nom « Yoru Public ». Dans cette branche, la version 1.4.0 s’appelle **Yoru**.
 
 Glisse l’application du DMG dans Applications. Pour conserver une autre édition déjà nommée Yoru, crée d’abord un sous-dossier `Applications/TaoEffects` et dépose la version GitHub dedans. Si le Finder propose de remplacer l’autre édition, annule. Le repère **GitHub** en bas des réglages et l’identifiant `io.github.taoeffects.yoru` permettent de reconnaître cette édition. Ses dossiers de données gardent leur ancien nom pour conserver l’historique.
 
 Le lecteur vidéo et le moteur BitTorrent sont inclus. **IINA et VLC ne sont pas nécessaires**, ni pour l’installation ni pour la lecture. Cette édition est signée localement et n’est pas notariée par Apple. Selon la version de macOS, l’ouverture peut demander une autorisation dans Réglages Système. [Aide macOS sur l’ouverture d’une app téléchargée](https://support.apple.com/fr-fr/guide/mac-help/mh40616/mac)
+
+## Deux interfaces sur Mac
+
+**Réglages → Apparence → Style de Yoru** permet de passer de Yoru classique à Mia pendant la lecture. Le style classique reste sélectionné par défaut et conserve son thème.
+
+Avec **Mia**, la barre latérale se replie dans les fenêtres étroites. Elle donne accès aux épisodes en cours. Les points sous l’image d’accueil permettent de feuilleter la sélection. Dans la bibliothèque, le bouton près du choix des saisons alterne entre la liste et la grille. Les modes Système, Clair et Sombre se combinent avec les palettes Violette, Sauge et Ambre. La bibliothèque, la progression et les téléchargements restent communs aux deux interfaces.
 
 ## Version Nintendo Switch 2 (homebrew hors ligne)
 

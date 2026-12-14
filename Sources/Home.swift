@@ -99,7 +99,7 @@ struct HomeView: View {
 
     private var heroAccent: Color { YoruTheme.nuit.accent }
 
-    private var libraryShelf: some View {
+    var libraryShelf: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 SectionHeading(title: "Dans ta bibliothèque")
