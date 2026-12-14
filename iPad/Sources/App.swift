@@ -824,8 +824,7 @@ struct Preferences: View {
   var sidebar: some View {
     VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Image(theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
-          .renderingMode(.original).resizable().scaledToFit().frame(width: 32, height: 32)
+        YoruMark(dark: theme.colorScheme == .dark).frame(width: 32, height: 32)
           .accessibilityHidden(true)
         Text("Yoru").font(.custom("InstrumentSerif-Italic", size: 32))
       }.padding(.horizontal, 13).padding(.bottom, 19)

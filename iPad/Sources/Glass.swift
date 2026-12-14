@@ -164,8 +164,7 @@ struct YoruHeader: View {
             selection = .home
           } label: {
             HStack(spacing: 7) {
-              Image(cinema || theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
-                .renderingMode(.original).resizable().scaledToFit()
+              YoruMark(dark: cinema || theme.colorScheme == .dark)
                 .frame(width: width > 890 ? 30 : 25, height: width > 890 ? 30 : 25)
                 .accessibilityHidden(true)
               Text("Yoru").font(.custom("InstrumentSerif-Italic", size: 31)).offset(y: -1)
