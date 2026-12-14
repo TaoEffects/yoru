@@ -2,6 +2,11 @@ import Foundation
 
 @main struct Test {
   static func main() async throws {
+    let tracks: [(Int32, String)] = [(1, "Français"), (2, "JP Signs"), (3, "日本語"), (4, "EN")]
+    precondition(PadSubtitles.alternate(tracks, active: 1) == 3)
+    precondition(PadSubtitles.alternate(tracks, active: 3) == 1)
+    precondition(PadSubtitles.alternate(Array(tracks.prefix(2)), active: 1) == nil)
+    precondition(PadSubtitles.alternate(tracks, active: -1) == 1)
     let names: [(String, String, Int?, Int?)] = [
       ("[Judas] Title - S01E02 [1080p][HEVC x265 10bit][Multi-Subs].mkv", "Title", 1, 2),
       (

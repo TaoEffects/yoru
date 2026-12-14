@@ -1,10 +1,14 @@
 <img src="../docs/brand/Yoru-04-icon.png" width="96" alt="Chat endormi dans un croissant de lune" />
 
-# Yoru pour iPad · 1.5.3 bêta 9
+# Yoru pour iPad · 1.5.4 bêta 10
 
 Le [logo de Yoru](../docs/brand/Yoru-04-app.svg) reprend le chat endormi dans la lune. La barre en dessine une version compacte en SwiftUI.
 
 Lecteur vidéo avec bibliothèque par série et saison, téléchargements BitTorrent sélectifs et reprise de lecture. Cible iPad ARM64 sous iPadOS 15 ou ultérieur. Les versions précédentes ont été testées sur iPad Air 2 sous iPadOS 15.8.5. Le rendu de la barre de cette bêta reste à confirmer sur appareil. Les performances du décodage logiciel, en particulier en AV1, dépendent du modèle et du fichier.
+
+## Comparer le français et le japonais
+
+Dans le lecteur, touche **FR** ou **JP** pour basculer entre les pistes de dialogue disponibles. Maintiens 300 ms pour consulter l’autre langue, puis relâche pour retrouver la piste initiale et son décalage. Si la piste manque, un toucher ouvre le menu sans désactiver les sous-titres. La bulle à côté donne accès à toutes les pistes, y compris les panneaux et les chansons. Cette bêta utilise les pistes détectées par VLC. La recherche Jimaku et le double affichage sont disponibles sur la [branche Mac](https://github.com/TaoEffects/yoru/tree/mac/fr-jp).
 
 ## Compiler sur Mac
 

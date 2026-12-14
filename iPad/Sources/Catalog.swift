@@ -338,3 +338,30 @@ struct Anime: Codable, Identifiable {
     return try JSONDecoder().decode(Response.self, from: await HTTP.fetch(req)).data.Page.media
   }
 }
+
+enum PadSubtitles {
+  static func language(_ name: String) -> String {
+    let n = name.folding(
+      options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr"))
+    for (tag, re) in [
+      ("FR", #"french|francais|\b(fra|fre|fr|vostfr)\b"#),
+      ("JP", #"japan|japon|日本|\b(ja|jpn|jp)\b"#), ("EN", #"english|anglais|\b(en|eng)\b"#),
+      ("ES", #"spanish|espagnol|espanol"#), ("DE", #"german|allemand|deutsch"#),
+    ] {
+      if n.range(of: re, options: .regularExpression) != nil { return tag }
+    }
+    return "ST"
+  }
+
+  static func partial(_ name: String) -> Bool {
+    name.range(of: "(?i)signs|forced|forc[eé]|songs|pancartes|panneaux|karaoke|commentary", options: .regularExpression) != nil
+  }
+
+  static func alternate(_ tracks: [(id: Int32, name: String)], active: Int32) -> Int32? {
+    let source = tracks.first { $0.id == active }.map { language($0.name) }
+    let target = source == "FR" ? "JP" : "FR"
+    return tracks.first {
+      $0.id >= 0 && $0.id != active && language($0.name) == target && !partial($0.name)
+    }?.id
+  }
+}

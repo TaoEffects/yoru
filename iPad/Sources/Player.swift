@@ -76,18 +76,7 @@ final class Playback: ObservableObject {
     let ids = (subs ? vlc.videoSubTitlesIndexes : vlc.audioTrackIndexes) as? [NSNumber] ?? []
     return zip(ids, names).map { ($0.int32Value, $0.int32Value < 0 ? "Désactivés" : $1) }
   }
-  func language(_ name: String) -> String {
-    let n = name.folding(
-      options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr"))
-    for (tag, re) in [
-      ("FR", #"french|francais|\b(fra|fre|fr|vostfr)\b"#),
-      ("JP", #"japan|japon|日本|\b(ja|jpn|jp)\b"#), ("EN", #"english|anglais|\b(en|eng)\b"#),
-      ("ES", #"spanish|espagnol|espanol"#), ("DE", #"german|allemand|deutsch"#),
-    ] {
-      if n.range(of: re, options: .regularExpression) != nil { return tag }
-    }
-    return "ST"
-  }
+  func language(_ name: String) -> String { PadSubtitles.language(name) }
   func chooseSubs() {
     guard !manualSubs, !autoSelected else { return }
     let preferred = UserDefaults.standard.string(forKey: "preferredSubtitle") ?? "FR"
@@ -99,9 +88,7 @@ final class Playback: ObservableObject {
     guard !choices.isEmpty else { return }
     func weight(_ name: String) -> Int {
       let lang = language(name)
-      let partial =
-        name.range(of: "(?i)signs|forced|forc[eé]|songs|pancartes", options: .regularExpression)
-        != nil
+      let partial = PadSubtitles.partial(name)
       return
         (lang == preferred ? 100 : lang == "FR" ? 70 : lang == "EN" ? 50 : lang == "JP" ? 25 : 0)
         - (partial ? 65 : 0)
@@ -235,6 +222,10 @@ struct Player: View {
   @State var retried = false
   @State var volume: Float = 1
   @State var priorVolume: Float = 1
+  @GestureState private var pressingLanguage = false
+  @State private var pressTask: Task<Void, Never>?
+  @State private var preview: (episode: String, original: Int32, manual: Bool, delay: Int)?
+  @State private var held = false
   @State var subtitle = "ST"
   @State var compatibility = false
   let clock = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
@@ -248,6 +239,7 @@ struct Player: View {
   }
   func open(_ i: Int, mode: Bool? = nil, resume: Float? = nil) {
     guard list.indices.contains(i) else { return }
+    endLanguagePress()
     clearCredits()
     index = i
     position = resume ?? 0
@@ -326,7 +318,7 @@ struct Player: View {
         player.pending = 0
       }
       if player.ticks % 8 == 0 { player.save() }
-      if !dragging && !queue && marking == nil && tracksPanel == nil && !failure
+      if !pressingLanguage && !dragging && !queue && marking == nil && tracksPanel == nil && !failure
         && timeout > 0 && Date().timeIntervalSince(last) > Double(timeout)
       {
         visible = false
@@ -366,18 +358,74 @@ struct Player: View {
         .lens(20, .white.opacity(0.06))
     }.accessibilityLabel(title)
   }
-  func trackMenu(_ subs: Bool, _ compact: Bool) -> some View {
-    Button {
+  func changeLanguage(temporary: Bool) {
+    guard let episode = player.positionKey else { return }
+    let tracks = player.tracks(true)
+    let original = vlc.currentVideoSubTitleIndex
+    guard let id = PadSubtitles.alternate(tracks, active: original),
+          let choice = tracks.first(where: { $0.id == id }) else {
+      if !temporary { tracksPanel = true }
+      return
+    }
+    if temporary {
+      preview = (episode, original, player.manualSubs, vlc.currentVideoSubTitleDelay)
+    }
+    player.manualSubs = true
+    vlc.currentVideoSubTitleIndex = id
+    vlc.currentVideoSubTitleDelay = delay * 1000
+    subtitle = player.language(choice.name)
+  }
+
+  func endLanguagePress() {
+    pressTask?.cancel()
+    pressTask = nil
+    defer { preview = nil }
+    guard let saved = preview, saved.episode == player.positionKey else { return }
+    player.manualSubs = saved.manual
+    vlc.currentVideoSubTitleIndex = saved.original
+    vlc.currentVideoSubTitleDelay = saved.delay
+    subtitle = saved.original < 0 ? "Aucun" :
+      player.language(player.tracks(true).first { $0.id == saved.original }?.name ?? "")
+  }
+
+  var languageButton: some View {
+    Text(subtitle == "Aucun" ? "ST" : subtitle)
+      .font(bodyFont(14, true)).frame(width: 44, height: 44)
+      .lens(20, preview == nil ? .white.opacity(0.06) : mint.opacity(0.35))
+      .contentShape(Rectangle())
+      .gesture(DragGesture(minimumDistance: 0)
+        .updating($pressingLanguage) { _, down, _ in down = true }
+        .onChanged { _ in
+          guard pressTask == nil else { return }
+          reveal()
+          tracksPanel = nil
+          queue = false
+          held = false
+          pressTask = Task { @MainActor in
+            do { try await Task.sleep(nanoseconds: 300_000_000) } catch { return }
+            guard !Task.isCancelled else { return }
+            held = true
+            changeLanguage(temporary: true)
+          }
+        }.onEnded { v in
+          let tap = !held && pressTask != nil && abs(v.translation.width) < 22 && abs(v.translation.height) < 22
+          endLanguagePress()
+          if tap { changeLanguage(temporary: false) }
+          reveal()
+        })
+      .onChange(of: pressingLanguage) { down in if !down { endLanguagePress() } }
+      .accessibilityAddTraits(.isButton)
+      .accessibilityLabel("Langue des sous-titres, " + subtitle)
+      .accessibilityHint("Toucher pour alterner français et japonais. Maintenir pour un aperçu.")
+      .accessibilityAction { reveal(); changeLanguage(temporary: false) }
+  }
+
+  func trackMenu(_ subs: Bool) -> some View {
+    tool(subs ? "captions.bubble" : "waveform", subs ? "Pistes de sous-titres" : "Audio et rendu") {
+      endLanguagePress()
       queue = false
-      reveal()
       tracksPanel = tracksPanel == subs ? nil : subs
-    } label: {
-      HStack(spacing: 6) {
-        Image(systemName: subs ? "captions.bubble" : "waveform")
-        if subs && !compact { Text(subtitle).font(bodyFont(14, true)) }
-      }.frame(minWidth: 44, minHeight: 44).padding(.horizontal, subs && !compact ? 12 : 0)
-        .lens(20, .white.opacity(0.06))
-    }.accessibilityLabel(subs ? "Sous-titres" : "Audio et rendu")
+    }
   }
   var timeline: some View {
     HStack(spacing: 11) {
@@ -466,8 +514,9 @@ struct Player: View {
             index + 1 >= list.count)
         }
         HStack(spacing: 6) {
-          trackMenu(false, compact)
-          trackMenu(true, compact)
+          trackMenu(false)
+          languageButton
+          trackMenu(true)
           tool("list.bullet", "Liste de lecture") {
             tracksPanel = nil
             withAnimation(motion) { queue.toggle() }
@@ -510,6 +559,7 @@ struct Player: View {
       27, .black.opacity(0.78), blur: true)
   }
   func leave(_ tab: Tab? = nil) {
+    endLanguagePress()
     guard !leaving else { return }
     leaving = true
     restoreBrightness()
@@ -711,7 +761,7 @@ struct Player: View {
       .onReceive(m.playerActions, perform: handleHeader)
       .onReceive(clock) { _ in if !leaving && !settings { tick() } }
       .onChange(of: phase) { p in
-        if p != .active { restoreBrightness() }
+        if p != .active { endLanguagePress(); restoreBrightness() }
         if p == .background {
           player.save()
           vlc.pause()
@@ -719,6 +769,7 @@ struct Player: View {
         }
       }
       .onDisappear {
+        endLanguagePress()
         if !settings {
           restoreBrightness()
           clearCredits()
