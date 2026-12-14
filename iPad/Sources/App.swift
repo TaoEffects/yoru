@@ -807,7 +807,8 @@ struct Preferences: View {
   var sidebar: some View {
     VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Image(systemName: "moon.stars.fill").foregroundColor(theme.accent)
+        Image(theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
+          .renderingMode(.original).resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
         Text("Yoru").font(.custom("InstrumentSerif-Italic", size: 32))
       }.padding(.horizontal, 13).padding(.bottom, 19)
       ForEach(SectionID.allCases, id: \.self) { item in
@@ -824,7 +825,7 @@ struct Preferences: View {
         }
       }
       Spacer()
-      Text("Yoru pour iPad  ·  1.4").font(bodyFont(14)).foregroundColor(theme.mutedText).padding(
+      Text("Yoru pour iPad  ·  " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")).font(bodyFont(14)).foregroundColor(theme.mutedText).padding(
         .leading, 12)
     }.padding(.vertical, 25).padding(.horizontal, 12).frame(width: 204)
       .background(theme.card.opacity(0.45))

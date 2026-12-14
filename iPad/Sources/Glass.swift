@@ -164,8 +164,10 @@ struct YoruHeader: View {
             selection = .home
           } label: {
             HStack(spacing: 7) {
-              Image(systemName: "moon.stars.fill").font(.system(size: 15, weight: .medium))
-                .foregroundColor(cinema ? mint : theme.accent)
+              Image(cinema || theme.colorScheme == .dark ? "YoruCatDark" : "YoruCatLight")
+                .renderingMode(.original).resizable().scaledToFit()
+                .frame(width: width > 890 ? 30 : 25, height: width > 890 ? 30 : 25)
+                .accessibilityHidden(true)
               Text("Yoru").font(.custom("InstrumentSerif-Italic", size: 31)).offset(y: -1)
             }.frame(height: 44)
           }
@@ -180,7 +182,7 @@ struct YoruHeader: View {
       GlassTabs(
         selected: $selection, theme: theme, width: width, transfers: transfers, cinema: cinema
       )
-      .padding(.horizontal, width > 740 ? (width > 890 ? 92 : 77) : 50)
+      .padding(.horizontal, width > 740 ? (width > 890 ? 102 : 90) : 50)
     }.padding(.horizontal, width > 550 ? 16 : 9).frame(maxWidth: .infinity).frame(height: 50)
       .lens(
         25, cinema ? Color(white: 0.075).opacity(0.87) : theme.card.opacity(0.68), blur: !cinema
