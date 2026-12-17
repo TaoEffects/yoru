@@ -10,6 +10,7 @@ struct PlaybackTimeline: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("lightweight") private var lightweight = false
     @State private var hover: Double?
+    @AppStorage("miaRemainingTime") private var remaining = false
     private let inset: CGFloat = 8
 
     var body: some View {
@@ -25,7 +26,7 @@ struct PlaybackTimeline: View {
                 let center = geometry.size.height / 2
                 ZStack {
                     ZStack(alignment: .topLeading) {
-                        Capsule().fill(.white.opacity(0.23))
+                        Capsule().fill(theme.isMia ? theme.primary.opacity(0.16) : .white.opacity(0.23))
                             .frame(width: track, height: trackHeight)
                             .position(x: geometry.size.width / 2, y: center)
                         if duration > 0 {
@@ -45,8 +46,14 @@ struct PlaybackTimeline: View {
                                         .position(x: inset + (start + end) / (2 * duration) * track, y: center)
                                 }
                             }
-                            Circle().fill(.white)
+                            Circle().fill(theme.isMia ? theme.accent : .white)
                                 .frame(width: preview == nil ? 8 : 12, height: preview == nil ? 8 : 12)
+                                .overlay {
+                                    if theme.isMia {
+                                        Circle().strokeBorder(theme.card, lineWidth: 1.2)
+                                        if preview != nil { Circle().fill(theme.accent.opacity(0.16)).padding(-5) }
+                                    }
+                                }
                                 .shadow(color: .black.opacity(0.35), radius: 3)
                                 .position(x: inset + played, y: center)
                         }
@@ -96,10 +103,18 @@ struct PlaybackTimeline: View {
             .disabled(duration == 0)
             .animation(reduceMotion || lightweight ? nil : .easeOut(duration: 0.17),
                        value: previewsEnabled && (seekValue != nil || hover != nil))
-            Text(formatTime(duration)).frame(width: timeWidth)
+            if theme.isMia {
+                Button { remaining.toggle() } label: {
+                    Text(remaining ? "−" + formatTime(max(0, duration - position)) : formatTime(duration))
+                        .monospacedDigit().foregroundStyle(theme.mutedText)
+                        .frame(width: timeWidth + 10, height: 23).contentShape(Rectangle())
+                }.buttonStyle(DirectionalPlainStyle()).help(remaining ? "Afficher la durée" : "Afficher le temps restant")
+                  .accessibilityLabel(remaining ? "Temps restant" : "Durée")
+                  .accessibilityValue(formatTime(remaining ? max(0, duration - position) : duration))
+            } else { Text(formatTime(duration)).frame(width: timeWidth) }
         }
         .padding(.horizontal, 4)
-        .font(YoruTypography.text(13, strong: true).monospacedDigit())
+        .font(theme.isMia ? .system(size: 12, weight: .medium, design: .rounded).monospacedDigit() : YoruTypography.text(13, strong: true).monospacedDigit())
         .onChange(of: episode?.id) { _ in hover = nil; seekValue = nil }
         .onChange(of: previewsEnabled) { enabled in if !enabled { hover = nil } }
     }
@@ -113,7 +128,8 @@ struct PlaybackTimeline: View {
     }
 
     private func tint(_ marker: SkipSegment) -> Color {
-        marker.kind == "op" ? Color(red: 0.76, green: 0.87, blue: 0.54) : Color(red: 0.82, green: 0.70, blue: 0.99)
+        if theme.isMia { return marker.kind == "op" ? Color(paper: theme.night ? 0xF5C47D : 0xAF612A) : Color(paper: theme.night ? 0x90D5D4 : 0x388682) }
+        return marker.kind == "op" ? Color(red: 0.76, green: 0.87, blue: 0.54) : Color(red: 0.82, green: 0.70, blue: 0.99)
     }
 }
 
@@ -123,6 +139,7 @@ private struct TimelinePreview: View {
     let duration: Double
     let marker: SkipSegment?
     let width: CGFloat
+    @Environment(\.yoruTheme) private var theme
     let showFrame: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: NSImage?
@@ -149,7 +166,7 @@ private struct TimelinePreview: View {
             HStack {
                 Text(formatTime(seconds)).monospacedDigit()
                 Spacer(minLength: 4)
-                if let marker { Text(marker.kind == "op" ? "Intro" : "Ending").foregroundStyle(mint) }
+                if let marker { Text(marker.kind == "op" ? "Intro" : "Ending").foregroundStyle(theme.isMia ? theme.miaPlayer.accent : mint) }
             }
             .font(YoruTypography.text(14, strong: true))
             .foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 7)

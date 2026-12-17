@@ -382,7 +382,7 @@ final class Player: ObservableObject {
 
     func showJapaneseLine(_ id: Int, delay: Double) -> Bool {
         guard id != activeSubtitle else { return false }
-        set("secondary-sub-pos", "6")
+        set("secondary-sub-pos", String(upperSubtitlePosition))
         set("secondary-sub-ass-override", "strip")
         set("secondary-sid", String(id))
         guard Int(property("secondary-sid") ?? "") == id else { return false }
@@ -514,23 +514,31 @@ final class Player: ObservableObject {
         return real
     }
 
+    private var upperSubtitlePosition = 6.0
+    private var upperSubtitleDestination = 6.0
     private var subtitlePosition = 100.0
     private var subtitleDestination = 100.0
     private var subtitleMotion: Task<Void, Never>?
 
-    func subtitleClearance(_ height: CGFloat, animated: Bool = true) {
-        let viewHeight = surface.bounds.height
+    func subtitleClearance(_ height: CGFloat, top: CGFloat = 0, stageHeight: CGFloat = 0, animated: Bool = true) {
+        let viewHeight = stageHeight > 0 ? stageHeight : surface.bounds.height
         let shift = viewHeight > 0 ? Double(height / viewHeight) * 100 : 0
         let target = 100 - min(30, max(0, shift))
-        guard abs(target - subtitleDestination) > 0.12 || (!animated && target != subtitlePosition) else { return }
+        let upper = viewHeight > 0 ? min(29, max(6, Double(top / viewHeight) * 100)) : 6
+        guard abs(target - subtitleDestination) > 0.12 || abs(upper - upperSubtitleDestination) > 0.12
+                || (!animated && (target != subtitlePosition || upper != upperSubtitlePosition)) else { return }
         subtitleMotion?.cancel()
         subtitleDestination = target
+        upperSubtitleDestination = upper
         if !animated {
+            upperSubtitlePosition = upper
+            if japaneseLine != nil { set("secondary-sub-pos", String(upper)) }
             subtitlePosition = target
             set("sub-pos", String(target))
             return
         }
 
+        let initialUpper = upperSubtitlePosition
         let start = subtitlePosition
         subtitleMotion = Task { @MainActor [weak self] in
             for step in 1...14 {
@@ -538,6 +546,11 @@ final class Player: ObservableObject {
                 guard !Task.isCancelled, let self else { return }
                 let t = Double(step) / 14
                 let eased = t * t * (3 - 2 * t)
+                let nextUpper = initialUpper + (upper - initialUpper) * eased
+                if abs(nextUpper - self.upperSubtitlePosition) > 0.035 || step == 14 {
+                    self.upperSubtitlePosition = nextUpper
+                    if self.japaneseLine != nil { self.set("secondary-sub-pos", String(nextUpper)) }
+                }
                 let value = start + (target - start) * eased
                 if abs(value - self.subtitlePosition) > 0.035 || step == 14 {
                     self.subtitlePosition = value

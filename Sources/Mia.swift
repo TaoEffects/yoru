@@ -164,12 +164,20 @@ struct MiaRail: View {
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @AppStorage("lightweight") private var lightweight = false
     @State private var hovered: String?
+    private var playing: Bool { model.tab == .player }
     @Namespace private var selection
     private var animate: Animation? { reduceMotion || lightweight ? nil : .spring(response: 0.38, dampingFraction: 0.87) }
     private func row(_ title: String, _ symbol: String, active: Bool = false, badge: Int = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).frame(width: 23)
+                Image(systemName: symbol)
+                    .symbolVariant(active ? .fill : .none)
+                    .font(.system(size: 16, weight: .medium)).frame(width: 23)
+                    .foregroundStyle(active ? theme.accent : theme.primary.opacity(0.82))
+                    .scaleEffect(hovered == title && animate != nil ? 1.10 : 1)
+                    .overlay(alignment: .topTrailing) {
+                        if narrow && badge > 0 { Circle().fill(theme.accent).frame(width: 6, height: 6).offset(x: 2,y: -2) }
+                    }
                 if !narrow {
                     Text(labels(title)).font(.system(size: 14, weight: active ? .semibold : .regular)).lineLimit(1)
                     Spacer(minLength: 0)
@@ -179,7 +187,7 @@ struct MiaRail: View {
                 .padding(.horizontal, narrow ? 0 : 11).frame(maxWidth: .infinity).frame(height: 39)
                 .background {
                     if active {
-                        Capsule().fill(theme.primary.opacity(theme.night ? 0.105 : 0.075))
+                        Capsule().fill(theme.accent.opacity(theme.night ? 0.17 : 0.11))
                             .overlay(Capsule().strokeBorder(theme.divider.opacity(0.5)))
                             .matchedGeometryEffect(id: "tab", in: selection)
                     } else if hovered == title { Capsule().fill(theme.primary.opacity(0.05)) }
@@ -187,6 +195,15 @@ struct MiaRail: View {
         }.buttonStyle(DirectionalPlainStyle(radius: 20, priority: active ? 1 : 0))
             .accessibilityLabel(title).accessibilityAddTraits(active ? .isSelected : []).help(title)
             .onHover { hovered = $0 ? title : nil }
+            .overlay(alignment: .leading) {
+                if narrow && hovered == title {
+                    Text(labels(title)).font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(theme.primary).fixedSize().padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(MiaSurface(radius: 18)).offset(x: 55)
+                        .transition(animate == nil ? .identity : .opacity.combined(with: .offset(x: -5)))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
     }
     private var recent: [Episode] {
         var seen = Set<String>()
@@ -195,7 +212,8 @@ struct MiaRail: View {
             .filter { seen.insert($0.showID).inserted }
     }
     var body: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: playing ? 1 : 3) {
+            if !playing {
             HStack(spacing: 7) {
                 if !narrow || forced {
                     YoruMark(dark: theme.night).frame(width: 33, height: 33)
@@ -210,6 +228,7 @@ struct MiaRail: View {
                     }.buttonStyle(DirectionalPlainStyle()).help(narrow ? "Déplier" : "Replier")
                 }
             }.frame(height: 44).padding(.horizontal, narrow ? 0 : 8).padding(.bottom, 14)
+            }
             ForEach(tabs, id: \.self) { tab in
                 let transfers = tab == .downloads ? model.activeTransfers.count : 0
                 row(tab.rawValue, tab == .home ? "house" : tab == .library ? "books.vertical" : tab == .player ? "play.rectangle" : "arrow.down.to.line",
@@ -220,7 +239,7 @@ struct MiaRail: View {
                     model.tab = tab
                 }.keyboardShortcut(tab == .home ? "0" : tab == .library ? "1" : tab == .player ? "2" : "3")
             }
-            if tabs.contains(.downloads) && model.state.nautiljonWatchlist?.isEmpty == false {
+            if !playing && tabs.contains(.downloads) && model.state.nautiljonWatchlist?.isEmpty == false {
                 row("À voir", "bookmark", active: model.watchlistOpen) {
                     model.presentedAnime = nil
                     model.watchlistOpen = true
@@ -251,13 +270,17 @@ struct MiaRail: View {
                     }.padding(.top, 24)
                 }
             }
-            Spacer(minLength: 0)
-            row("Ouvrir une vidéo", "plus", action: model.chooseVideos)
+            if !playing {
+                Spacer(minLength: 0)
+                row("Ouvrir une vidéo", "plus", action: model.chooseVideos)
+            }
             Divider().padding(.horizontal, 9).padding(.vertical, 6)
             row("Réglages", "gearshape") { model.settings = true }
         }
-        .padding(9).frame(width: narrow ? 62 : 221)
+        .padding(playing ? 6 : 9).frame(width: playing ? 53 : narrow ? 62 : 221)
+        .foregroundStyle(theme.primary)
         .background {
+            if playing { MiaSurface(radius: 26) } else {
             let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
             if !opaque && !lightweight {
                 shape.fill(.ultraThinMaterial).opacity(0.4)
@@ -265,7 +288,9 @@ struct MiaRail: View {
             shape.fill(theme.card.opacity(opaque ? 1 : 0.43))
                 .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(theme.night ? 0.24 : 0.85),theme.divider], startPoint: .topLeading, endPoint: .bottomTrailing)))
                 .shadow(color: Color.black.opacity(0.055), radius: 14, y: 7)
+            }
         }.animation(animate, value: model.tab)
+            .animation(animate, value: hovered)
     }
 }
 
@@ -312,6 +337,7 @@ struct MiaHome: View {
     @AppStorage("lightweight") private var lightweight = false
     @State private var page = 0
     @State private var resumeArt: Anime?
+    @Namespace private var indicator
 
     private var entries: [Discovery] {
         guard online && recommend else { return [] }
@@ -370,7 +396,7 @@ struct MiaHome: View {
                 RadialGradient(colors: [theme.bloom.opacity(0.33),.clear], center: .center, startRadius: 8, endRadius: height * 0.63)
                 YoruMark(dark: theme.night).frame(width: height * 0.4, height: height * 0.4)
                 WideArtwork(url: anime?.bannerImage ?? anime?.coverImage?.large, episode: show ? item : nil, seconds: progress?.seconds)
-                    .id(title + String(show))
+                    .id(title + String(show)).transition(reduced || lightweight ? .identity : .opacity.combined(with: .scale(scale: 1.027)))
             }
             .frame(width: width * 0.70, height: height)
             .mask {
@@ -438,15 +464,20 @@ struct MiaHome: View {
                 HStack(spacing: 4) {
                     ForEach(0..<count, id: \.self) { i in
                         Button { page = i } label: {
-                            Capsule().fill(index == i ? theme.accent : theme.primary.opacity(0.35))
-                                .frame(width: index == i ? 22 : 6, height: 6).padding(.horizontal, 2)
-                                .frame(height: 26).contentShape(Rectangle())
+                            Capsule().fill(theme.primary.opacity(0.26))
+                                .frame(width: index == i ? 22 : 6, height: 6)
+                                .overlay {
+                                    if index == i {
+                                        Capsule().fill(theme.accent).matchedGeometryEffect(id: "page", in: indicator)
+                                    }
+                                }
+                                .padding(.horizontal, 3).frame(height: 29).contentShape(Rectangle())
                         }.buttonStyle(DirectionalPlainStyle()).accessibilityLabel("Sélection \(i+1)")
                     }
                 }.padding(.horizontal, 12).background(theme.card.opacity(0.82), in: Capsule()).padding(14)
             }
         }
-        .animation(reduced || lightweight ? nil : .easeInOut(duration: 0.35), value: index)
+        .animation(reduced || lightweight ? nil : MiaMotion.glide, value: index)
         .task(id: resume?.id) {
             resumeArt = nil
             guard let resume, model.anime[resume.showID] == nil else { return }
@@ -464,6 +495,7 @@ private struct MiaShelf: View {
     let heading: String
     var watchlist = false
     @State private var page = 0
+    @State private var forward = true
     @State private var hovered: Int?
     @Environment(\.yoruLabels) private var labels
     @Environment(\.yoruTheme) private var theme
@@ -487,7 +519,7 @@ private struct MiaShelf: View {
                 if last > 0 {
                     HStack(spacing: 0) {
                         ForEach([-1,1],id: \.self) { step in
-                            Button { page = current + step } label: {
+                            Button { forward = step > 0; page = current + step } label: {
                                 Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
                                     .font(.system(size: 12,weight:.semibold)).frame(width: 32, height: 30)
                                     .opacity((step < 0 ? current == 0 : current == last) ? 0.32 : 1)
@@ -506,13 +538,15 @@ private struct MiaShelf: View {
                                 theme.card
                                 YoruMark(dark: theme.night).frame(width: 34,height: 34)
                                 WideArtwork(url: pick.entry.coverImage?.large)
+                                    .scaleEffect(hovered == pick.id && !reduced && !lightweight ? 1.046 : 1)
+                                    .animation(reduced || lightweight ? nil : MiaMotion.glide, value: hovered == pick.id)
                             }.frame(width: card, height: card * 1.39)
                                 .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 15,style:.continuous).strokeBorder(theme.divider))
                                 .shadow(color: .black.opacity(hovered == pick.id ? 0.23 : 0.12), radius: hovered == pick.id ? 13 : 6, y: 5)
                             Text(name).font(.system(size: 14, weight: .medium)).lineLimit(2).multilineTextAlignment(.leading)
                         }.frame(width: card, alignment: .leading)
-                            .offset(y: hovered == pick.id && !reduced && !lightweight ? -4 : 0)
+                            .offset(y: hovered == pick.id && !reduced && !lightweight ? -5 : 0)
                             .contentShape(Rectangle())
                     }.buttonStyle(DirectionalPlainStyle()).help(name)
                         .onHover { hovered = $0 ? pick.id : nil }
@@ -521,9 +555,9 @@ private struct MiaShelf: View {
                             Button(labels("Ajouter à regarder")) { model.plan(pick.entry.name, catalogID: pick.entry.id) }
                         }
                 }
-            }.id(current).transition(.opacity)
-        }.animation(reduced || lightweight ? nil : .easeOut(duration: 0.2), value: hovered)
-            .animation(reduced || lightweight ? nil : YoruMotion.pageChange, value: current)
+            }.id(current).transition(reduced || lightweight ? .identity : MiaMotion.shelf(forward: forward))
+        }.animation(reduced || lightweight ? nil : MiaMotion.focus, value: hovered)
+            .animation(reduced || lightweight ? nil : MiaMotion.glide, value: current)
     }
 }
 

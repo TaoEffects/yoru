@@ -31,14 +31,14 @@ struct AudioOutputControl: View {
                 }
             }
         }
-        .buttonStyle(ControlStyle(selected: showingChoices, horizontalPadding: iconOnly ? 11 : 15, compact: compact))
+        .buttonStyle(ControlStyle(transport: iconOnly, selected: showingChoices, horizontalPadding: iconOnly ? 11 : 15, compact: compact))
         .help(iconOnly ? labels("Sortie audio") : current)
         .accessibilityLabel(labels("Sortie audio"))
         .accessibilityValue(current)
         .popover(isPresented: $showingChoices, arrowEdge: .top) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {
-                    Text(labels("Sortie audio")).font(YoruTypography.display(23))
+                    Text(labels("Sortie audio")).font(theme.heading(23))
                     if player.preferredAudioOutput != player.configuredAudioOutput {
                         Text(labels("Périphérique indisponible. Sortie macOS utilisée."))
                             .font(.callout).foregroundStyle(theme.mutedText)
@@ -64,6 +64,8 @@ struct AudioOutputControl: View {
             }
             .frame(width: 280, height: min(340, 56 + CGFloat(player.audioOutputs.count) * 51
                 + (player.preferredAudioOutput != player.configuredAudioOutput ? 36 : 0)))
+            .foregroundStyle(theme.primary)
+            .background { if theme.isMia { MiaSurface(radius: 18) } }
             .environment(\.directionalLayer, layer + 1)
             .environment(\.directionalBack, { showingChoices = false })
         }

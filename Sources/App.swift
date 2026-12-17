@@ -31,8 +31,7 @@ struct VideoGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         if theme.isMia {
-            content.modifier(Glass(radius: radius, tint: Color(paper: 0x261E2E).opacity(0.72), fallback: Color(paper: 0x1C181E).opacity(0.92)))
-                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(theme.bloom.opacity(0.19)).allowsHitTesting(false))
+            content.foregroundStyle(theme.primary).background(MiaSurface(radius: min(28, radius)))
         } else {
             content.modifier(Glass(radius: radius, tint: .black.opacity(0.54), fallback: .black.opacity(0.73)))
         }
@@ -40,12 +39,13 @@ struct VideoGlass: ViewModifier {
 }
 
 struct GlassGroup<Content: View>: View {
+    @Environment(\.yoruTheme) private var theme
     var spacing: CGFloat = 5
     @ViewBuilder var content: Content
     @AppStorage("lightweight") private var lightweight = false
 
     var body: some View {
-        if #available(macOS 26, *), !lightweight {
+        if #available(macOS 26, *), !lightweight, !theme.isMia {
             GlassEffectContainer(spacing: spacing) { content }
         } else {
             content
@@ -54,15 +54,21 @@ struct GlassGroup<Content: View>: View {
 }
 
 struct ControlStyle: PrimitiveButtonStyle {
+    @Environment(\.yoruTheme) private var theme
+    var transport = false
     var selected = false
     var accent = false
     var horizontalPadding: CGFloat = 15
     var compact = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        Button(configuration)
-            .buttonStyle(VisualControlStyle(selected: selected, accent: accent, horizontalPadding: horizontalPadding, compact: compact))
-            .directionalTarget(radius: 100, animatesButton: true, action: configuration.trigger)
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if transport && theme.isMia {
+            MiaGlyphStyle(selected: selected, compact: compact).makeBody(configuration: configuration)
+        } else {
+            Button(configuration)
+                .buttonStyle(VisualControlStyle(selected: selected, accent: accent, horizontalPadding: horizontalPadding, compact: compact))
+                .directionalTarget(radius: 100, animatesButton: true, action: configuration.trigger)
+        }
     }
 }
 
@@ -356,8 +362,8 @@ struct RootView: View {
         let inlineNavigation = inPlayer && !fullscreen && inlinePlayerNavigation
         let headerOffset = inlineNavigation ? 0 : titlebar
         let headerHeight: CGFloat = (inlineNavigation || mia) ? 44 : navigationHeight
-        let navigationClearance = mia && !inPlayer ? titlebar : headerOffset + headerHeight
-        let showPage = reduceMotion || lightweight || inPlayer ? AnyTransition.identity : YoruMotion.page
+        let navigationClearance = mia ? titlebar : headerOffset + headerHeight
+        let showPage = reduceMotion || lightweight ? AnyTransition.identity : (mia ? .opacity : (inPlayer ? .identity : YoruMotion.page))
         return ZStack(alignment: .top) {
             Group {
                 if model.watchlistOpen {
@@ -388,7 +394,7 @@ struct RootView: View {
             .padding(.leading, mia && !inPlayer ? rail : 0)
             .transition(showPage)
         }
-        .animation(reduceMotion || lightweight || inPlayer ? nil : YoruMotion.pageChange, value: model.tab)
+        .animation(reduceMotion || lightweight ? nil : (mia ? MiaMotion.glide : (inPlayer ? nil : YoruMotion.pageChange)), value: model.tab)
         .animation(reduceMotion || lightweight ? nil : YoruMotion.pageChange, value: model.presentedAnime?.id)
         .animation(reduceMotion || lightweight ? nil : YoruMotion.pageChange, value: model.watchlistOpen)
         .overlay(alignment: .top) {
@@ -396,8 +402,8 @@ struct RootView: View {
                 if !inPlayer && !mia {
                     menuEdgeFade(height: navigationClearance + 38)
                 }
-                if showsNavigation && (!mia || inPlayer) {
-                    header(compact: inlineNavigation || mia)
+                if showsNavigation && !mia {
+                    header(compact: inlineNavigation)
                         .frame(height: headerHeight)
                         .padding(.top, headerOffset)
                         .transition(reduceMotion || lightweight ? .identity : .offset(y: -6).combined(with: .opacity))
@@ -411,7 +417,9 @@ struct RootView: View {
                       let content = event.window?.contentView else { return }
                 let point = content.convert(event.locationInWindow, from: nil)
                 let distance = content.isFlipped ? point.y : content.bounds.maxY - point.y
-                let visible = (0...(content.bounds.height * (fullscreenHeader ? 0.55 : 0.48))).contains(distance)
+                // Keep the entire vertical rail reachable, including its bottom settings button.
+                let nearRail = mia && point.x <= (fullscreenHeader ? 112 : 86)
+                let visible = nearRail || (0...(content.bounds.height * (fullscreenHeader ? 0.55 : 0.48))).contains(distance)
                 if visible != fullscreenHeader {
                     withAnimation(reduceMotion || lightweight ? nil : .easeOut(duration: 0.16)) { fullscreenHeader = visible }
                 }
@@ -429,9 +437,17 @@ struct RootView: View {
             } }
         }
         .overlay(alignment: .leading) {
-            if mia && !inPlayer {
-                MiaRail(model: model, tabs: tabs, narrow: narrow, forced: forced, collapsed: $collapsed)
-                    .padding(.leading, 13).padding(.bottom, 13).padding(.top, titlebar + 3)
+            if mia {
+                let showRail = showsNavigation
+                MiaRail(model: model, tabs: tabs, narrow: narrow || inPlayer, forced: forced || inPlayer, collapsed: $collapsed)
+                    .padding(.leading, inPlayer ? 19 : 13)
+                    .padding(.bottom, inPlayer ? 24 : 13)
+                    .padding(.top, inPlayer ? 0 : titlebar + 3)
+                    .opacity(showRail ? 1 : 0)
+                    .offset(x: showRail || reduceMotion || lightweight ? 0 : -9)
+                    .allowsHitTesting(showRail).accessibilityHidden(!showRail)
+                    .animation(reduceMotion || lightweight ? nil : (showRail ? MiaMotion.glide : MiaMotion.fade), value: showRail)
+                    .animation(reduceMotion || lightweight ? nil : MiaMotion.glide, value: inPlayer)
                     .transition(.opacity)
             }
         }
@@ -444,9 +460,9 @@ struct RootView: View {
         .font(YoruTypography.text(15))
         .foregroundStyle(model.tab == .player ? Color.white : theme.primary)
         .environment(\.miniPlaybackClearance, showMini ? (model.quickDownloadStatus.isEmpty ? 61 : 106) : 0)
-        .environment(\.yoruTheme, inPlayer && mia ? theme.miaPlayer : theme)
+        .environment(\.yoruTheme, theme)
         .environment(\.yoruLabels, labels)
-        .preferredColorScheme(skin.enabled && skin.appearance == "system" ? nil : (model.tab == .player ? .dark : theme.colorScheme))
+        .preferredColorScheme(skin.enabled && skin.appearance == "system" ? nil : (model.tab == .player && !mia ? .dark : theme.colorScheme))
         .overlay {
             if dropTarget { RoundedRectangle(cornerRadius: 16).strokeBorder(mint, lineWidth: 3).padding(8).allowsHitTesting(false) }
         }
@@ -915,9 +931,9 @@ struct RootView: View {
                 try? await Task.sleep(nanoseconds: 1_300_000_000)
                 let entered = window.styleMask.contains(.fullScreen)
                 if entered, arguments.contains("--test-fullscreen-nav"), let content = window.contentView {
-                    func move(_ distance: CGFloat) {
+                    func move(_ distance: CGFloat, x: CGFloat? = nil) {
                         let y = content.isFlipped ? distance : content.bounds.maxY - distance
-                        let point = content.convert(NSPoint(x: content.bounds.midX, y: y), to: nil)
+                        let point = content.convert(NSPoint(x: x ?? content.bounds.midX, y: y), to: nil)
                         if let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                             context: nil, eventNumber: 0, clickCount: 0, pressure: 0) {
@@ -930,6 +946,12 @@ struct RootView: View {
                     move(content.bounds.height * 0.75)
                     try? await Task.sleep(nanoseconds: 320_000_000)
                     guard headerShown, !fullscreenHeader else { print("FULLSCREEN NAV failed"); exit(13) }
+                    if skin.enabled {
+                        move(content.bounds.midY + 78, x: 45)
+                        try? await Task.sleep(nanoseconds: 320_000_000)
+                        guard fullscreenHeader else { print("MIA RAIL unreachable"); exit(13) }
+                        print("MIA RAIL revealed at settings")
+                    }
                     print("FULLSCREEN NAV revealed and dismissed")
                 }
                 window.toggleFullScreen(nil)

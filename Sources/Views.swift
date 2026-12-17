@@ -18,6 +18,13 @@ struct Stage: View {
     @State private var visibility = Visibility()
     @State private var seekValue: Double?
     @State private var footerHeight: CGFloat = 0
+    @State private var titleHeight: CGFloat = 0
+    @State private var stageHeight: CGFloat = 0
+    @State private var hoveringControls = false
+    private struct MiaTitleHeight: PreferenceKey {
+        static var defaultValue: CGFloat { 0 }
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.yoruLabels) private var labels
     @AppStorage("lightweight") private var lightweight = false
@@ -35,7 +42,11 @@ struct Stage: View {
     @AppStorage("englishInSubtitleCycle") private var englishInSubtitleCycle = false
     @AppStorage("introBehavior") private var introBehavior: IntroBehavior = .adaptive
     @Environment(\.yoruTheme) private var skinTheme
-    private var playlistWidth: CGFloat { skinTheme.isMia ? 250 : 232 }
+    private var playlistWidth: CGFloat { skinTheme.isMia ? 238 : 232 }
+    private var chrome: Animation? {
+        guard !reduceMotion && !lightweight else { return nil }
+        return skinTheme.isMia ? (controls ? MiaMotion.glide : MiaMotion.fade) : YoruMotion.reveal
+    }
 
     private struct FooterHeight: PreferenceKey {
         static let defaultValue: CGFloat = 0
@@ -44,15 +55,18 @@ struct Stage: View {
 
     var body: some View {
         GeometryReader { geometry in
-            stage(compactControls: geometry.size.width - (queue ? playlistWidth + 9 : 0) < 680)
+            stage(short: geometry.size.height < 575, compactControls: geometry.size.width - (queue ? playlistWidth + 9 : 0) < (skinTheme.isMia ? 760 : 680))
+                .onAppear { stageHeight = geometry.size.height }
+                .onChange(of: geometry.size.height) { stageHeight = $0 }
         }
     }
 
-    private func stage(compactControls: Bool) -> some View {
+    private func stage(short: Bool, compactControls: Bool) -> some View {
         HStack(spacing: 0) {
             ZStack {
                 Color.black.ignoresSafeArea(.container, edges: .top)
                 VideoView(player: player).ignoresSafeArea(.container, edges: .top).accessibilityHidden(true)
+                if skinTheme.isMia && model.current == nil { MiaPaper() }
                 if let episode = model.current {
                     PlaybackSurfaceInput(player: player, mediaID: episode.id,
                                          enabled: player.loaded && !player.pictureInPictureActive && !model.settings
@@ -72,12 +86,17 @@ struct Stage: View {
                     }
                     VStack(alignment: .leading) {
                         if controls || player.paused {
-                            VStack(alignment: .leading, spacing: 5) {
-                                PlaybackTitle(episode: episode, model: model, style: titleStyle)
-                                    .id(episode.id + "|" + String(model.state.shows[episode.showID]?.aniListID ?? 0))
-                                if episode.number != nil { Text(labels(episode.display)).font(.callout).foregroundStyle(.white.opacity(0.8)) }
-                            }.padding(.horizontal, 17).padding(.vertical, 11)
-                                .modifier(VideoGlass(radius: 23))
+                            if skinTheme.isMia {
+                                miaTitle(episode, short: short)
+                                    .transition(bounceButtons ? MiaMotion.reveal(from: .topLeading) : .identity)
+                            } else {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    PlaybackTitle(episode: episode, model: model, style: titleStyle)
+                                        .id(episode.id + "|" + String(model.state.shows[episode.showID]?.aniListID ?? 0))
+                                    if episode.number != nil { Text(labels(episode.display)).font(.callout).foregroundStyle(.white.opacity(0.8)) }
+                                }.padding(.horizontal, 17).padding(.vertical, 11)
+                                    .modifier(VideoGlass(radius: 23))
+                            }
                         }
                         Spacer(minLength: 10)
                         VStack(alignment: .leading, spacing: 5) {
@@ -106,10 +125,12 @@ struct Stage: View {
                                         }.font(.caption.weight(.semibold)).padding(8)
                                             .background(.black.opacity(0.68), in: Capsule())
                                     }.buttonStyle(DirectionalPlainStyle()).help("Voir les transferts")
+                                        .padding(.leading, skinTheme.isMia && short ? 63 : 0)
                                 }
                                 controlsBar(compact: compactControls)
-                                    .frame(maxWidth: skinTheme.isMia ? 990 : .infinity)
+                                    .frame(maxWidth: skinTheme.isMia ? 860 : .infinity)
                                     .frame(maxWidth: .infinity)
+                                    .transition(skinTheme.isMia && bounceButtons ? MiaMotion.reveal(from: .bottom) : .opacity)
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,20 +140,20 @@ struct Stage: View {
                             }
                         }
                     }
-                    .padding(.horizontal, 20).padding(.top, 18 + navigationClearance).padding(.bottom, skinTheme.isMia ? 18 : 6)
+                    .padding(.horizontal, skinTheme.isMia ? 19 : 20).padding(.top, (skinTheme.isMia ? 9 : 18) + navigationClearance).padding(.bottom, skinTheme.isMia ? 18 : 6)
                     .opacity(model.playerDownloadsOpen ? 0 : 1)
                     .allowsHitTesting(!model.playerDownloadsOpen)
                     .accessibilityHidden(model.playerDownloadsOpen)
                 } else {
                     VStack(spacing: 14) {
-                        if skinTheme.isMia { YoruMark(dark: true).frame(width: 80, height: 80) }
+                        if skinTheme.isMia { YoruMark(dark: skinTheme.night).frame(width: 80, height: 80) }
                         else { Image(systemName: "play.rectangle").font(.system(size: 58, weight: .thin)).foregroundStyle(mint) }
                         Text(labels("Glisse une vidéo ici")).font(skinTheme.heading(28))
                         Button(labels("Ouvrir une vidéo…")) { model.chooseVideos() }.buttonStyle(ControlStyle(accent: true))
                         if model.allowsDownloads {
                             Button(labels("Téléchargements")) { model.openPlayerDownloads() }.buttonStyle(ControlStyle())
                         }
-                    }
+                    }.foregroundStyle(skinTheme.isMia ? skinTheme.primary : .white)
                 }
                 if !player.error.isEmpty {
                     Text(player.error).font(.callout).padding(14).background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 12))
@@ -163,11 +184,11 @@ struct Stage: View {
                         .shadow(color: .black.opacity(0.4), radius: 18, x: -6)
                         .padding(.horizontal, 12).padding(.bottom, 12).padding(.top, 12 + navigationClearance)
                         .transition(bounceButtons ? YoruMotion.panel : .identity)
-                        .environment(\.yoruTheme, .nuit)
+                        .environment(\.yoruTheme, skinTheme.isMia ? skinTheme.miaPlayer : .nuit)
                         .environment(\.directionalLayer, 1)
                 }
             }
-            if queue { playlist.transition(bounceButtons ? YoruMotion.panel : .identity) }
+            if queue { playlist.transition(bounceButtons ? (skinTheme.isMia ? MiaMotion.reveal(from: .trailing) : YoruMotion.panel) : .identity) }
         }
         .onAppear { activity(); updateSubtitleClearance() }
         .onDisappear {
@@ -175,11 +196,12 @@ struct Stage: View {
             NSCursor.setHiddenUntilMouseMoves(false)
             player.subtitleClearance(0, animated: false)
         }
-        .onPreferenceChange(FooterHeight.self) { height in
-            footerHeight = height
+        .onPreferenceChange(MiaTitleHeight.self) { titleHeight = $0 }
+        .onPreferenceChange(FooterHeight.self) { footerHeight = $0 }
+        // The native surface can still be detached when returning from another tab.
+        .onChange(of: [titleHeight, footerHeight, stageHeight, navigationClearance]) { _ in
             updateSubtitleClearance()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResizeNotification)) { _ in updateSubtitleClearance() }
         .onChange(of: subtitlePanel) { open in
             if open { audioOutputPanel = false }
             activity()
@@ -202,8 +224,10 @@ struct Stage: View {
             reveal()
             subtitlePanel.toggle()
         }
+        .onChange(of: model.settings) { _ in activity() }
         .onChange(of: player.paused) { _ in activity(); updateSubtitleClearance() }
         .onChange(of: player.pictureInPictureActive) { _ in updateSubtitleClearance() }
+        .onChange(of: skinTheme) { _ in reveal(); updateSubtitleClearance() }
         .onChange(of: controlsTimeout) { _ in activity() }
         .onChange(of: autoAdvanceAtEnding) { enabled in
             ending = IntroSession()
@@ -216,14 +240,14 @@ struct Stage: View {
             updateSubtitleClearance()
         }
         .onChange(of: player.position) { _ in
-            if controls, controlsTimeout > 0, !model.previewingSubtitles, !player.paused, !subtitlePanel, !audioOutputPanel, !model.playerDownloadsOpen, seekValue == nil,
+            if controls, controlsTimeout > 0, !model.settings, !(skinTheme.isMia && (queue || hoveringControls)), !model.previewingSubtitles, !player.paused, !subtitlePanel, !audioOutputPanel, !model.playerDownloadsOpen, seekValue == nil,
                ProcessInfo.processInfo.systemUptime - visibility.lastActivity > Double(controlsTimeout) {
                 controls = false
                 if fullscreen, !queue { NSCursor.setHiddenUntilMouseMoves(true) }
             }
             if seekValue == nil, !subtitlePanel, !audioOutputPanel, !model.playerDownloadsOpen { model.introTick(); tickEnding() }
         }
-        .animation(reduceMotion || lightweight ? nil : YoruMotion.reveal, value: controls)
+        .animation(chrome, value: controls)
         .animation(bounceButtons ? YoruMotion.pageChange : nil, value: queue)
         .animation(bounceButtons ? YoruMotion.pageChange : nil, value: model.playerDownloadsOpen)
         .animation(bounceButtons ? YoruMotion.pageChange : nil, value: player.speedBoosted)
@@ -231,7 +255,9 @@ struct Stage: View {
 
     private func updateSubtitleClearance() {
         let active = model.current != nil && !player.pictureInPictureActive && !model.playerDownloadsOpen
-        player.subtitleClearance(active ? max(0, footerHeight - 10) : 0, animated: !reduceMotion && !lightweight)
+        let top = skinTheme.isMia && titleHeight > 0 ? titleHeight + navigationClearance + 12 : 0
+        let bottom = footerHeight > 0 ? max(0, footerHeight + (skinTheme.isMia ? 11 : -10)) : 0
+        player.subtitleClearance(active ? bottom : 0, top: active ? top : 0, stageHeight: stageHeight, animated: !reduceMotion && !lightweight)
     }
 
     private func activity() {
@@ -306,12 +332,34 @@ struct Stage: View {
         .animation(bounceButtons ? YoruMotion.pageChange : nil, value: nextCountdown != nil)
     }
 
+    private func miaTitle(_ episode: Episode, short: Bool) -> some View {
+        HStack(spacing: 12) {
+            YoruMark(dark: skinTheme.night).frame(width: 38, height: 38).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                PlaybackTitle(episode: episode, model: model, style: titleStyle, short: short)
+                    .id(episode.id + "|" + String(model.state.shows[episode.showID]?.aniListID ?? 0))
+                HStack(spacing: 7) {
+                    MiaSignal(playing: !player.paused)
+                    if episode.number != nil {
+                        Text(labels(episode.display)).lineLimit(1)
+                    } else { Text(player.paused ? "pause" : labels("Lecture")) }
+                }.font(.system(size: 12,weight: .medium)).foregroundStyle(skinTheme.mutedText)
+            }
+        }
+        .foregroundStyle(skinTheme.primary).padding(.leading, 14).padding(.trailing, 19)
+        .padding(.vertical, short ? 7 : 10).background(MiaSurface(radius: short ? 20 : 24))
+        .background { GeometryReader { geo in Color.clear.preference(key: MiaTitleHeight.self, value: geo.size.height) } }
+        .frame(maxWidth: 570, alignment: .leading)
+        .allowsHitTesting(false)
+    }
+
     private func controlsBar(compact: Bool) -> some View {
         VStack(spacing: 5) {
             PlaybackTimeline(player: player, episode: model.current, seekValue: $seekValue,
                              previewsEnabled: !model.playerDownloadsOpen && !subtitlePanel && !model.settings)
             if compact && (showSeekButtons || showAudioOutputButton) {
                 HStack(spacing: 6) {
+                    if skinTheme.isMia { Spacer() }
                     if showSeekButtons {
                         seekButton(forward: false, compact: true)
                         seekButton(forward: true, compact: true)
@@ -342,23 +390,27 @@ struct Stage: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 GlassGroup {
-                  HStack(spacing: 9) {
+                  HStack(spacing: skinTheme.isMia ? (compact ? 5 : 14) : 9) {
                     Button {
                         if let previous = model.previous { previousPulse += 1; model.play(previous) }
                     } label: {
                         Image(systemName: "backward.end.fill").playbackBounce(previousPulse, enabled: bounceButtons)
                     }.buttonStyle(transportStyle(compact: compact)).help("Épisode précédent").accessibilityLabel("Épisode précédent").disabled(model.previous == nil)
                     Button { player.toggle() } label: {
-                        Image(systemName: player.paused ? "play.fill" : "pause.fill")
-                            .font(.system(size: 22, weight: .semibold))
-                            .contentTransition(.opacity)
-                            .animation(bounceButtons ? YoruMotion.selection : nil, value: player.paused)
-                            .playbackBounce(player.paused, enabled: bounceButtons)
-                            .frame(width: compact ? 53 : 64, height: compact ? 40 : 48)
-                            .foregroundStyle(.white)
-                            .contentShape(Capsule())
-                            .modifier(Glass(radius: 100, tint: (skinTheme.isMia ? skinTheme.bloom : mint).opacity(0.36), interactive: true,
-                                            fallback: Color(red: 0.12, green: 0.35, blue: 0.29)))
+                        if skinTheme.isMia {
+                            MiaPlayDisc(paused: player.paused, compact: compact, animate: bounceButtons)
+                        } else {
+                            Image(systemName: player.paused ? "play.fill" : "pause.fill")
+                                .font(.system(size: 22, weight: .semibold))
+                                .contentTransition(.opacity)
+                                .animation(bounceButtons ? YoruMotion.selection : nil, value: player.paused)
+                                .playbackBounce(player.paused, enabled: bounceButtons)
+                                .frame(width: compact ? 53 : 64, height: compact ? 40 : 48)
+                                .foregroundStyle(.white)
+                                .contentShape(Capsule())
+                                .modifier(Glass(radius: 100, tint: mint.opacity(0.36), interactive: true,
+                                                fallback: Color(red: 0.12, green: 0.35, blue: 0.29)))
+                        }
                     }.buttonStyle(DirectionalPlainStyle(radius: 100, priority: 3))
                         .help("Lecture / pause · Espace\nMaintenir Espace pour lire à ×2")
                         .accessibilityLabel(player.paused ? "Lecture" : "Pause")
@@ -371,7 +423,13 @@ struct Stage: View {
                 Button { model.cycleSubtitles(); reveal() } label: {
                     let active = player.tracks.first { $0.kind == "sub" && $0.id == player.activeSubtitle }?.shortLanguage
                     let label = player.japaneseLine != nil ? "FR + JP" : (active == "ja" ? "JP" : active?.uppercased().nonEmpty ?? "Aucun")
-                    if compact {
+                    if skinTheme.isMia {
+                        HStack(spacing: 5) {
+                            if !compact { Image(systemName: "captions.bubble") }
+                            Text(label == "Aucun" ? "ST" : label.replacingOccurrences(of: " ", with: ""))
+                                .font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                        }.fixedSize().accessibilityLabel("Sous-titres · " + label)
+                    } else if compact {
                         Image(systemName: "captions.bubble").accessibilityLabel("Sous-titres · " + label)
                     } else {
                         Label(label, systemImage: "captions.bubble")
@@ -381,13 +439,15 @@ struct Stage: View {
                         click: { model.cycleSubtitles(); reveal() },
                         action: { subtitlePanel.toggle(); reveal() }))
                     .popover(isPresented: $subtitlePanel, arrowEdge: .top) {
-                        subtitles.environment(\.directionalLayer, 1)
+                        subtitles.environment(\.yoruTheme, skinTheme.isMia ? skinTheme : .nuit)
+                            .environment(\.colorScheme, skinTheme.isMia ? skinTheme.colorScheme : .dark)
+                            .environment(\.directionalLayer, 1)
                             .environment(\.directionalBack, { subtitlePanel = false })
                     }
                     .accessibilityAction(named: Text("Options des sous-titres")) { subtitlePanel.toggle(); reveal() }
                     .help(englishInSubtitleCycle ? "Clic ou C pour FR, JP et EN. Maintenir pour un aperçu FR/JP. Clic droit pour les options."
                         : "Clic ou C pour basculer FR/JP. Maintenir pour un aperçu. Clic droit pour les options.")
-                Button {
+                Button { [model] in
                     if player.pictureInPictureActive {
                         player.stopPictureInPicture()
                     } else if let episode = model.current {
@@ -408,12 +468,19 @@ struct Stage: View {
                     .buttonStyle(transportStyle(compact: compact)).help("Plein écran · F").accessibilityLabel("Plein écran")
                 }.frame(maxWidth: .infinity, alignment: .trailing)
             }
-        }.padding(.horizontal, 15).padding(.vertical, 7)
-            .modifier(VideoGlass(radius: 28))
+        }.padding(.horizontal, skinTheme.isMia ? (compact ? 11 : 19) : 15)
+            .padding(.top, skinTheme.isMia ? 9 : 7).padding(.bottom, skinTheme.isMia ? 13 : 7)
+            .foregroundStyle(skinTheme.isMia ? skinTheme.primary : .white)
+            .modifier(MiaControlsSurface(mia: skinTheme.isMia))
+            .onHover { inside in
+                hoveringControls = inside
+                if skinTheme.isMia { reveal() }
+            }
+            .onDisappear { hoveringControls = false }
     }
 
     private func transportStyle(compact: Bool, selected: Bool = false) -> ControlStyle {
-        ControlStyle(selected: selected, horizontalPadding: compact ? 9 : 15, compact: compact)
+        ControlStyle(transport: true, selected: selected, horizontalPadding: compact ? 9 : 15, compact: compact)
     }
 
     private func seekButton(forward: Bool, compact: Bool = false) -> some View {
@@ -427,7 +494,7 @@ struct Stage: View {
             Image(systemName: "\(forward ? "goforward" : "gobackward").\(step)")
                 .font(.system(size: 17, weight: .semibold))
                 .playbackBounce(forward ? seekForward : seekBackward, enabled: bounceButtons)
-        }.buttonStyle(ControlStyle(horizontalPadding: 9, compact: compact))
+        }.buttonStyle(ControlStyle(transport: true, horizontalPadding: 9, compact: compact))
             .help(labels(action)).accessibilityLabel(labels(action)).disabled(player.duration <= 0)
     }
 
@@ -456,7 +523,7 @@ struct Stage: View {
                     Button("Réinitialiser") { model.changeJapaneseDelay(0) }.buttonStyle(DirectionalPlainStyle())
                 }.font(.caption)
             } else if !model.hasDialoguePair {
-                Text("Le double affichage nécessite deux pistes de dialogue FR et JP.").font(.caption).foregroundStyle(soft)
+                Text("Le double affichage nécessite deux pistes de dialogue FR et JP.").font(.caption).foregroundStyle(skinTheme.isMia ? skinTheme.mutedText : soft)
             }
         }
     }
@@ -464,7 +531,7 @@ struct Stage: View {
     private var subtitles: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
-                Text("Sous-titres").font(YoruTypography.display(23))
+                Text("Sous-titres").font(skinTheme.heading(23))
                 let language = player.tracks.first { $0.kind == "sub" && $0.id == player.activeSubtitle }?.shortLanguage
                 HStack {
                     Button("FR") { model.pickSubtitles("fr", remember: true) }.buttonStyle(ControlStyle(selected: language == "fr"))
@@ -482,7 +549,7 @@ struct Stage: View {
                 }
                 dialogueControls
                 if model.workingSubtitles { ProgressView().controlSize(.small) }
-                if !model.subtitleStatus.isEmpty { Text(model.subtitleStatus).font(.caption).foregroundStyle(soft) }
+                if !model.subtitleStatus.isEmpty { Text(model.subtitleStatus).font(.caption).foregroundStyle(skinTheme.isMia ? skinTheme.mutedText : soft) }
                 ForEach(model.subtitleOptions) { result in
                     Button { model.chooseCandidate(result) } label: { Label(result.name, systemImage: "arrow.down") }
                         .buttonStyle(DirectionalPlainStyle()).font(.caption).lineLimit(2)
@@ -502,7 +569,7 @@ struct Stage: View {
                 }
                 if model.canAlignTwoPoints {
                     Button(model.syncAnchor == nil ? "Retenir le premier point" : "Appliquer les deux points") { model.syncPoint() }
-                        .buttonStyle(DirectionalPlainStyle()).foregroundStyle(mint).disabled(model.workingSubtitles)
+                        .buttonStyle(DirectionalPlainStyle()).foregroundStyle(skinTheme.isMia ? skinTheme.accent : mint).disabled(model.workingSubtitles)
                 }
                 DirectionalDisclosure(expanded: $advanced, title: labels("Audio et repères")) {
                     VStack(alignment: .leading, spacing: 10) {
@@ -528,34 +595,42 @@ struct Stage: View {
                 }
             }.padding(16)
         }.frame(width: 415, height: min(540, model.subtitleOptions.isEmpty ? (advanced ? 455 : 315) : 460))
-            .modifier(Glass(radius: 25, tint: .black.opacity(0.40), fallback: ink))
+            .modifier(MiaSubtitleSurface())
     }
 
     private var playlist: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(labels("Liste de lecture")).font(YoruTypography.display(23)).padding(.horizontal, 15)
+            HStack {
+                Text(labels("Liste de lecture")).font(skinTheme.heading(23))
+                if skinTheme.isMia {
+                    Spacer()
+                    Button { queue = false; reveal() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(MiaGlyphStyle(compact: true)).accessibilityLabel("Fermer la liste")
+                }
+            }.padding(.horizontal, 15)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 4) {
                         ForEach(model.playlist) { episode in
                             let concealed = hideSpoilers && !model.progress(episode).watched
-                            Button { model.play(episode) } label: {
+                            Button { if skinTheme.isMia { queue = false }; model.play(episode) } label: {
                                 HStack {
-                                    Image(systemName: model.current == episode ? "play.fill" : model.progress(episode).watched ? "checkmark" : "play").foregroundStyle(mint)
+                                    Image(systemName: model.current == episode ? "play.fill" : model.progress(episode).watched ? "checkmark" : "play").foregroundStyle(skinTheme.isMia ? skinTheme.accent : mint)
                                     ProtectedStill(episode: episode, hidden: concealed, width: 47, height: 29)
                                     Text(episode.number.map {
                                         labels(episode.season == model.current?.season ? "Épisode \($0)" : episode.display)
                                     } ?? (concealed ? "Épisode" : episode.title))
                                         .font(YoruTypography.text(15, strong: true)).lineLimit(2)
                                     Spacer()
-                                }.padding(10).background(model.current == episode ? mint.opacity(0.14) : .clear, in: Capsule()).contentShape(Rectangle())
+                                }.padding(10).background(model.current == episode ? (skinTheme.isMia ? skinTheme.accent : mint).opacity(0.14) : .clear, in: Capsule()).contentShape(Rectangle())
                             }.buttonStyle(DirectionalPlainStyle()).id(episode.id)
                         }
                     }.padding(.horizontal, 7)
                 }.onAppear { if let current = model.current { proxy.scrollTo(current.id) } }
             }
         }.padding(.vertical, 17).frame(width: playlistWidth)
-            .modifier(Glass(radius: 27, tint: .black.opacity(0.46), fallback: panel))
+            .foregroundStyle(skinTheme.isMia ? skinTheme.primary : .white)
+            .modifier(MiaControlsSurface(mia: skinTheme.isMia, playlist: true))
             .padding(.top, 9 + navigationClearance).padding(.bottom, 9).padding(.trailing, 9)
     }
 }
@@ -565,13 +640,14 @@ private struct PlaybackTitle: View {
     let episode: Episode
     let model: Model
     let style: PlayerTitleStyle
+    var short = false
     @State private var native: String?
 
     var body: some View {
         let japanese = style == .japanese ? native : nil
         Text(japanese ?? episode.title)
-            .font(theme.isMia ? MiaType.serif(28) : japanese == nil ? YoruTypography.display(32, italic: true) : .system(size: 25, weight: .medium, design: .serif))
-            .lineLimit(2).minimumScaleFactor(0.75)
+            .font(theme.isMia ? MiaType.serif(short ? 21 : 25) : japanese == nil ? YoruTypography.display(32, italic: true) : .system(size: 25, weight: .medium, design: .serif))
+            .lineLimit(short ? 1 : 2).minimumScaleFactor(0.75)
             .help(japanese ?? episode.title)
             .task(id: style) {
                 guard style == .japanese else { return }
